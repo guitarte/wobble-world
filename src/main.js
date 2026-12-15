@@ -34,6 +34,7 @@ import { DotSays } from './games/dotsays.js';
 import { WobbleBowl } from './games/bowl.js';
 import { BeatBurst } from './games/beat.js';
 import { SplatParty } from './games/splat.js';
+import { CloudClimb } from './games/climb.js';
 import { Mirror } from './mirror.js';
 import { StageCam } from './stagecam.js';
 import { Party, TROPHY } from './party.js';
@@ -45,7 +46,7 @@ ICONS.party = TROPHY;
 // shows the players themselves, in their own room, with the game drawn on top.
 const PAGES = [
   { name: 'Action', games: [JellyJam, ShapeUp, CometKeeper, PaperChop, PowBlocks] },
-  { name: 'Sports and party', games: [SplatParty, BalloonBop, WingIt, LaserLeap, TurboTrot, WobbleBowl] },
+  { name: 'Sports and party', games: [SplatParty, CloudClimb, BalloonBop, WingIt, LaserLeap, TurboTrot, WobbleBowl] },
   { name: 'Dance and brain', games: [BeatBurst, DanceClass, DanceBattle, FreezeFrame, DotSays, ToppleTower] },
   { name: 'Mirror mode', camera: true, opts: { ar: true }, games: [BeatBurst, BalloonBop, PaperChop, JellyJam, PowBlocks, ToppleTower, FreezeFrame] },
 ];
