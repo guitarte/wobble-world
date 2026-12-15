@@ -248,7 +248,7 @@ export class Avatar {
     const flare = (color, sc, z, op) => { const m = new THREE.Mesh(AURA, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false })); m.scale.setScalar(sc); m.position.z = z; this.aura.add(m); return m; };
     this.auraParts = [flare(INK, 1.07, -0.02, 0.9), flare(tint(H.accent, 0xffd23f, 0.35), 1, -0.01, 0.92), flare(0xfff3b0, 0.7, 0, 0.95)];
     // the head and shoes are rigid clusters: draw each colour of them in one go (a phone pays per draw)
-    if (!/[?&]batch=0/.test(location.search)) for (const grp of [this.head, ...this.feet]) mergeRigid(grp, new Set([this.face]));
+    if (!/[?&]batch=0/.test(location.search)) for (const grp of [this.head, ...this.feet, ...(this.crown ? [this.crown] : [])]) mergeRigid(grp, new Set([this.face]));
   }
 
   spike(mk, mat, base, dir, len, rad, flat = 1) {
@@ -261,6 +261,16 @@ export class Avatar {
     // things that trail from the neck
     if (H.extra === 'scarf') for (const sg of [-1, 1]) rib({ anchor: [sg * 0.25, 0, -0.55, 'neck'], n: 11, len: 1.55 + sg * 0.2, width: 0.13, tip: 0.55, color: H.accent, z: -0.42 + sg * 0.03, wind: 0.9, stiff: 0.02, flutter: 0.45, rate: 6 + sg, rest: [0.62, -0.78] });
     if (H.extra === 'cape') for (const k of [-1, 0, 1]) rib({ anchor: [k * 0.34, -0.02, -0.5, 'neck'], n: 9, len: 1.75 - Math.abs(k) * 0.12, width: 0.3, tip: 0.9, color: H.accent, z: -0.44 - Math.abs(k) * 0.02, wind: 0.5, stiff: 0.04, flutter: 0.3, rate: 5 + k, rest: [k * 0.16, -0.98] });
+    if (H.extra === 'streamers') [H.accent, 0xffd23f, 0x23e6ff, 0xff7ab8].forEach((c, k) => rib({ anchor: [(k - 1.5) * 0.16, -0.05, -0.5, 'neck'], n: 10, len: 1.5 + (k % 2) * 0.35, width: 0.07, tip: 0.4, color: c, z: -0.46 - k * 0.01, wind: 1.3, stiff: 0.015, flutter: 0.8, rate: 9 + k, rest: [(k - 1.5) * 0.3, -0.95] }));
+    if (H.extra === 'wings') for (const sg of [-1, 1]) for (const [k, c] of [[0, 0xffffff], [1, H.accent]]) rib({ anchor: [sg * 0.22, -0.12 - k * 0.12, -0.5, 'neck'], n: 7, len: 1.5 - k * 0.45, width: 0.34 - k * 0.08, color: c, z: -0.48 + k * 0.02, wind: 0.15, stiff: 0.3, flutter: 0.22, rate: 7, rest: [sg * 0.8, 0.55 - k * 0.45], shape: 'leaf' });
+    if (H.extra === 'comet') for (const [w, c, l] of [[0.3, 0xff8a3d, 2.5], [0.2, 0xffd23f, 2.2], [0.09, 0xfff6c8, 1.8]]) rib({ anchor: [0, 0.02, -0.5, 'neck'], n: 12, len: l, width: w, tip: 0.05, color: c, z: -0.5 + w * 0.05 - 0.02 + (0.3 - w) * 0.1, wind: 1.6, stiff: 0.012, flutter: 0.35, rate: 6, rest: [0.3, -0.95] });
+    if (H.extra === 'crown') { // a little gold crown sat on top of whatever the hair is doing
+      const gold = this.mat.gold = toonMat(0xffc21a, { rim: 0xfff3b0, spec: 1 }); this.allMats.push(gold);
+      const top = { afro: 1.78, mohawk: 1.3, spikes: 1.5, quiff: 1.38, buns: 1.24 }[style] ?? 1.2, crown = this.crown = new THREE.Group(); crown.position.set(0, top, -0.05); crown.rotation.set(-0.15, 0, -0.14); crown.scale.setScalar(1.55); hd.add(crown);
+      const band = mk(G.band, gold, crown); band.scale.set(0.5, 0.2, 0.5);
+      for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.62, pt = mk(G.cone, gold, crown); pt.position.set(Math.sin(a) * 0.46, 0.08, Math.cos(a) * 0.46); pt.scale.set(0.13, 0.36, 0.13); const gem = mk(G.sphere, i % 2 ? M.accent : M.white, crown, null); gem.scale.setScalar(0.07); gem.position.set(Math.sin(a) * 0.48, 0.48, Math.cos(a) * 0.48); }
+      const jewel = mk(G.sphere, M.accent, crown); jewel.scale.setScalar(0.1); jewel.position.set(0, 0, 0.5);
+    }
     const fringe = (list, rad = 0.24) => { for (const [x, tilt, len] of list) this.spike(mk, hair, [x, 0.72, 0.78], [tilt, -1, 0.12], len, rad, 0.55); };
     if (style === 'spikes') { // swept-back spikes
       const sp = [[-0.75, 0.75, -0.1, -0.9, 0.7, -0.2, 0.85, 0.36], [-0.35, 1.05, 0, -0.45, 1, 0, 1.0, 0.4], [0.1, 1.15, -0.05, 0.15, 1, -0.1, 1.15, 0.42], [0.55, 1.0, -0.1, 0.7, 0.85, -0.1, 1.0, 0.4], [0.85, 0.6, -0.15, 1, 0.45, -0.2, 0.8, 0.34], [-0.2, 0.9, -0.7, -0.2, 0.7, -0.8, 0.9, 0.4], [0.4, 0.85, -0.7, 0.4, 0.6, -0.8, 0.85, 0.38]];

@@ -290,3 +290,11 @@ button.big:disabled { opacity: .6; cursor: wait; }
 .photo.small canvas { aspect-ratio: 150 / 180; }
 /* the how-to card steps left to make room for Coach Dot acting out the moves */
 #howto.demo { padding-right: calc(var(--u) * 5.2); } #howto.demo .how-card { max-width: calc(var(--u) * 10); }
+/* star jar: best stars on each game card, locked extras in the creator */
+.btn .mystars { position: absolute; left: 4%; top: 5%; transform: rotate(-5deg); display: flex; gap: .08em; font-size: calc(var(--u) * 0.2); line-height: 1; font-style: normal; }
+.btn .mystars i { font-style: normal; color: rgba(20, 12, 42, .35); }
+.btn .mystars i.on { color: var(--sun); -webkit-text-stroke: calc(var(--u) * 0.02) var(--ink); filter: drop-shadow(0 .06em 0 var(--ink)); }
+.btn.locked img { filter: grayscale(1) brightness(.55) contrast(.9); }
+.btn.locked h3 { opacity: .7; }
+.btn .lock { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%) rotate(-6deg); font-family: Bangers, sans-serif; font-size: calc(var(--u) * 0.36); background: var(--sun); color: var(--ink); border: calc(var(--u) * 0.035) solid var(--ink); padding: .05em .45em; box-shadow: .08em .1em 0 var(--ink); letter-spacing: .03em; }
+.res-foot .jar { color: var(--sun); font-weight: 700; }
