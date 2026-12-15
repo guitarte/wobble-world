@@ -376,7 +376,12 @@ export class Tracker {
     // the space the body takes up, for telling people (and false alarms) apart
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
     for (const n of [0, 11, 12, 23, 24, 25, 26, 27, 28]) { const q = pts[n]; if (n > 12 && q.v < 0.3) continue; x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
+    // the same box in the camera picture itself (0 to 1), for photos
+    let r0 = 1, r1 = 0, q0 = 1, q1 = 0;
+    for (const n of [0, 2, 5, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) { const l = lm[n]; if (n > 12 && (l.visibility ?? 1) < 0.3) continue; r0 = Math.min(r0, l.x); r1 = Math.max(r1, l.x); q0 = Math.min(q0, l.y); q1 = Math.max(q1, l.y); }
+    q0 -= 0.35 * (lm[11].y - lm[0].y > 0 ? lm[11].y - lm[0].y : 0.05);  // room for the top of the head
     return {
+      raw: { x0: r0, x1: r1, y0: q0, y1: q1 },
       pts, T, hipY, shx, shy, hipOff: hips ? ((hl.x + hr.x) / 2 - shx) / 2 : 0, feetY: feet ? Math.min(pts[27].y, pts[28].y) : null,
       box: { x0: x0 - 0.25 * T, x1: x1 + 0.25 * T, y0, y1: y1 + 0.4 * T },
       cx: (a.x + b.x + hl.x + hr.x) / 4, cy: (a.y + b.y + hl.y + hr.y) / 4, used: false,
@@ -428,7 +433,7 @@ export class Tracker {
   }
 
   feed(p, d, now, dt) {
-    p.lastSeen = now; p.cx = d.cx; p.cy = d.cy; p.box = d.box;
+    p.lastSeen = now; p.cx = d.cx; p.cy = d.cy; p.box = d.box; p.raw = d.raw;
     let s = 1, ox = 0, oy = 0;
     if (this.fit) {
       const f = p.fit, young = now - p.born < 1200;

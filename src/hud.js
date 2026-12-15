@@ -31,6 +31,11 @@ export const ICONS = {
   bowl: `<svg viewBox="0 0 120 120"><path d="M78 10q9 0 9 11t-5 15q11 13 9 36t-13 32H66q-11-9-13-32t9-36q-5-4-5-15t9-11z" fill="#fff"/><path d="M60 37h34" stroke="#ff5a78" stroke-width="6"/><circle cx="36" cy="80" r="28" fill="#4fd8ff"/><circle cx="27" cy="70" r="4.5" fill="#2a1a3a"/><circle cx="41" cy="68" r="4.5" fill="#2a1a3a"/><circle cx="36" cy="82" r="4.5" fill="#2a1a3a"/></svg>`,
   pow: `<svg viewBox="0 0 120 120"><rect x="8" y="10" width="48" height="22" rx="5" fill="#ff5a78"/><rect x="64" y="10" width="48" height="22" rx="5" fill="#ffd84a"/><rect x="6" y="38" width="28" height="22" rx="5" fill="#22d3c5"/><rect x="86" y="38" width="28" height="22" rx="5" fill="#b18cff"/><path d="M60 36l6 13 14-3-8 12 9 11-15-1-6 14-6-14-15 1 9-11-8-12 14 3z" fill="#fff"/><circle cx="60" cy="100" r="13" fill="#fff"/></svg>`,
   topple: `<svg viewBox="0 0 120 120"><rect x="34" y="86" width="52" height="24" rx="5" fill="#22d3c5"/><rect x="26" y="60" width="48" height="24" rx="5" fill="#ffd84a" transform="rotate(-5 50 72)"/><rect x="44" y="34" width="46" height="24" rx="5" fill="#ff5a78" transform="rotate(7 67 46)"/><rect x="36" y="8" width="40" height="24" rx="5" fill="#fff" transform="rotate(-10 56 20)"/><path d="M102 30q8 9 0 19M16 38q-8 9 0 19" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/></svg>`,
+  beat: `<svg viewBox="0 0 120 120"><circle cx="60" cy="62" r="44" fill="none" stroke="#fff" stroke-width="7" opacity=".5"/><circle cx="60" cy="62" r="30" fill="none" stroke="#fff" stroke-width="7"/><path d="M60 34l8 18 20 2-15 13 5 20-18-11-18 11 5-20-15-13 20-2z" fill="#ffd84a" stroke="#2a1a3a" stroke-width="4" stroke-linejoin="round"/><path d="M92 12v30a8 8 0 1 1-5-7V18l18-5v24a8 8 0 1 1-5-7V12z" fill="#fff"/></svg>`,
+  climb: `<svg viewBox="0 0 120 120"><rect x="30" y="10" width="60" height="104" rx="6" fill="#fff4e4" stroke="#1d1238" stroke-width="6"/><ellipse cx="46" cy="30" rx="10" ry="7" fill="#ff5a78" stroke="#1d1238" stroke-width="5"/><ellipse cx="74" cy="54" rx="10" ry="7" fill="#22d3c5" stroke="#1d1238" stroke-width="5"/><ellipse cx="48" cy="78" rx="10" ry="7" fill="#ffc531" stroke="#1d1238" stroke-width="5"/><ellipse cx="72" cy="100" rx="10" ry="7" fill="#9d6bff" stroke="#1d1238" stroke-width="5"/><path d="M14 40l12-12M100 18l10 10" stroke="#fff" stroke-width="6" stroke-linecap="round"/></svg>`,
+  gentle: `<svg viewBox="0 0 120 120"><path d="M18 78c0-22 18-38 40-38s38 16 38 38z" fill="#7cf05a" stroke="#1d1238" stroke-width="6" stroke-linejoin="round"/><path d="M36 78c2-14 10-24 22-24s20 10 22 24M58 42v36" fill="none" stroke="#1d1238" stroke-width="5"/><circle cx="104" cy="70" r="11" fill="#ffd84a" stroke="#1d1238" stroke-width="6"/><circle cx="107" cy="67" r="2.5" fill="#1d1238"/><path d="M28 78l-4 14M50 78l-2 14M72 78l2 14M90 78l4 12" stroke="#1d1238" stroke-width="7" stroke-linecap="round"/></svg>`,
+  toss: `<svg viewBox="0 0 120 120"><path d="M20 96h80" stroke="#1d1238" stroke-width="8" stroke-linecap="round"/><path d="M62 92V70" stroke="#1d1238" stroke-width="6"/><ellipse cx="62" cy="58" rx="24" ry="15" fill="#ffd84a" stroke="#1d1238" stroke-width="6"/><circle cx="80" cy="44" r="10" fill="#ffd84a" stroke="#1d1238" stroke-width="6"/><path d="M88 44l12-2-11 7" fill="#ff8a3d" stroke="#1d1238" stroke-width="4" stroke-linejoin="round"/><ellipse cx="30" cy="30" rx="12" ry="14" fill="#4fb8ff" stroke="#1d1238" stroke-width="6"/><path d="M12 52l8-8M8 38h10" stroke="#fff" stroke-width="6" stroke-linecap="round"/></svg>`,
+  splat: `<svg viewBox="0 0 120 120"><path d="M60 14c8 0 9 14 16 16s16-10 22-4-6 16-2 22 18 4 18 12-14 8-16 14 8 18 0 22-14-8-20-4-6 20-14 20-8-16-14-18-18 8-22 0 8-14 4-20-18-6-18-14 16-6 18-12-8-16-2-22 16 6 22 2 0-20 8-20z" fill="#ff7a1a" stroke="#2a1a3a" stroke-width="5" stroke-linejoin="round"/><path d="M84 80l20 26" stroke="#fff" stroke-width="10" stroke-linecap="round"/><path d="M74 66l14 18-10 6-12-16z" fill="#fff"/><ellipse cx="48" cy="50" rx="10" ry="6" fill="#fff" opacity=".7" transform="rotate(-30 48 50)"/></svg>`,
   home: `<svg viewBox="0 0 120 120"><path d="M16 60l44-40 44 40" stroke="#fff" stroke-width="12" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 58v42h24V76h12v24h24V58" fill="#fff"/></svg>`,
 };
 
@@ -65,6 +70,7 @@ export class HUD {
   }
   removeScore(slot) { this.chips[slot]?.remove(); delete this.chips[slot]; }
   // a player on a streak gets a chip that burns; the leader's chip wears a crown
+  setBoost(slot, on) { this.chips[slot]?.classList.toggle('boost', on); }
   setHot(slot, on) { this.chips[slot]?.classList.toggle('hot', on); }
   setLeader(slot) { if (this.leader === slot) return; this.leader = slot; for (const k in this.chips) this.chips[k].classList.toggle('lead', +k === slot); }
   // a line under a player's name on the scoreboard: the award they earned this round
@@ -132,9 +138,9 @@ export class HUD {
       c.style.transform = `translate(calc(${cx(p, h)} * var(--u)), calc(${-p.rig.cursorY(h)} * var(--u)))`; c.classList.toggle('on', show); c.dataset.live = '1'; n++;
     }
     // name tags float over each hero's head while choosing
-    const ph = this.app.phase, tagsOn = ph === 'menu' || ph === 'genre' || ph === 'results';
+    const ph = this.app.phase, tagsOn = ph === 'menu' || ph === 'genre' || ph === 'results' || ph === 'cup' || ph === 'podium';
     this.tags.forEach((t, i) => {
-      const p = this.app.players.find(q => q.slot === i); t.classList.toggle('on', !!p && tagsOn); t.classList.toggle('win', ph === 'results' && !!this.app.winSlots?.includes(i)); if (!p) return;
+      const p = this.app.players.find(q => q.slot === i); t.classList.toggle('on', !!p && tagsOn); t.classList.toggle('win', (ph === 'results' || ph === 'podium') && !!this.app.winSlots?.includes(i)); if (!p) return;
       // through the camera, so a tag stays under its hero while the camera swings and pushes in
       const a = this.app, at = a.cam.toStage(p.rig.j.hipC.x, p.rig.floorY - 0.32, 0, a.w / 2 / a.u, a.h / 2 / a.u, this.tagAt), y = Math.max(-4.12, at.y);
       t.style.transform = `translate(-50%, -50%) translate(calc(${Math.max(-7.4, Math.min(7.4, at.x)).toFixed(3)} * var(--u)), calc(${(-y).toFixed(3)} * var(--u))) rotate(${i % 2 ? 3 : -3}deg)`;
@@ -143,7 +149,8 @@ export class HUD {
     // nothing sits above a menu button, so a hand stretched higher than its top edge still counts
     // The quiet home button also wants one calm hand: two hands in the air, or a hand flying past, is somebody playing.
     const m = 0.15, on = (p, h, b) => {
-      if (b.quiet && (p.rig.hands[1 - h].y > p.j.chest.y || p.rig.handVel[h].length() > 2.5 * p.rig.S)) return false;
+      // the other hand has to hang down by the hips: a wing tilted up into the corner, or a dance pose, is not a press
+      if (b.quiet && (p.rig.hands[1 - h].y > p.j.hipC.y + 0.15 * p.rig.S || p.rig.handVel[h].length() > 2.5 * p.rig.S)) return false;
       const dy = p.rig.cursorY(h) - b.y; return Math.abs(cx(p, h) - b.x) < b.w / 2 + m && dy > -b.h / 2 - m && (dy < b.h / 2 + m || !b.quiet);
     };
     const pointed = new Set();
@@ -167,13 +174,13 @@ export class HUD {
   }
 
   // ----- results
-  showResults({ title, rows, stars, best, isBest, note }) {
+  showResults({ title, rows, stars, best, isBest, note, cup }) {
     const starHtml = [0, 1, 2].map(i => `<span class="star ${i < stars ? 'lit' : ''}">★</span>`).join('');
     // a short, wide card: it has to leave the heroes' faces in view below it
     const rank = rows.map(r => 1 + rows.filter(o => o.score > r.score).length); // equal scores share a place
     this.resEl.innerHTML = `<div class="res-card"><div class="res-head"><h2>${title}</h2><div class="stars">${starHtml}</div></div>
       <div class="rows ${rows.length < 2 ? 'one' : ''}">${rows.map((r, i) => `<div class="row ${rank[i] === 1 ? 'win' : ''}" style="--pc:${r.css};animation-delay:${0.2 + i * 0.15}s"><b>${r.badge ?? rank[i]}</b><i></i><span>${r.name}</span><strong data-to="${r.score}">0</strong></div>`).join('')}</div>
-      <div class="res-foot"><div class="best ${isBest ? 'new' : ''}">${isBest ? 'New best score!' : (best ? `Best: ${best.toLocaleString()}` : '')}</div>${note ? `<div class="note">${note}</div>` : ''}</div></div>`;
+      <div class="res-foot ${cup ? 'cup' : ''}"><div class="best ${isBest ? 'new' : ''}">${isBest ? 'New best score!' : (best ? `Best: ${best.toLocaleString()}` : '')}</div>${note ? `<div class="note">${note}</div>` : ''}</div></div>`;
     this.resEl.classList.add('on');
     const t0 = performance.now(), audio = this.app.audio, id = this.resId = (this.resId || 0) + 1; let ticks = 0, starN = 0;
     const tick = () => {

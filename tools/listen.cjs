@@ -20,7 +20,7 @@ const { chromium } = require('playwright');
   const sample = async (label, n = 14) => { let mid = 0, side = 0, pk = 0, last; for (let i = 0; i < n; i++) { await p.waitForTimeout(230); last = await p.evaluate(() => window.__meter()); mid += last.mid / n; side += last.side / n; pk = Math.max(pk, last.pk); } console.log(label.padEnd(11), `loudness ${mid.toFixed(3)}  side ${side.toFixed(3)} (${(side / (mid + 1e-6) * 100).toFixed(0)}% of the middle)  peak ${pk.toFixed(2)}  tune: ${last.track}, world sound: ${last.amb}`); };
   const until = async (cond) => { for (let i = 0; i < 300; i++) { if (await p.evaluate(cond)) return; await p.waitForTimeout(200); } };
   await sample('menu');
-  await p.evaluate((t) => window.__ww.hud.buttons.find(b => b.html.toLowerCase().includes('<h3>' + t))?.onSelect(0), title);
+  await p.evaluate((t) => { const a = window.__ww; for (let k = 0; k < 4; k++) { const b = a.hud.buttons.find(b => b.html.toLowerCase().includes('<h3>' + t)); if (b) return b.onSelect(0); a.page = k + 1; a.showMenu(); } }, title); // search every menu page
   await until(() => window.__ww.phase === 'play' && window.__ww.game.elapsed > 4 || window.__ww.t > 60); await sample('in game', 20);
   await p.evaluate(() => { window.__ww.game.done = true; });
   await until(() => window.__ww.phase === 'finish'); await sample('finish', 4);

@@ -3,6 +3,7 @@
 // that flutters behind them (a scarf, twin tails, long hair, goggle straps).
 import * as THREE from 'three';
 import { toonMat, inkMat, inked, shadeOf, tint, INK } from './toon.js';
+import { mergeRigid } from './batch.js';
 
 const UP = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(0, 0, 1);
 const tA = new THREE.Vector3(), tB = new THREE.Vector3(), tC = new THREE.Vector3();
@@ -226,7 +227,7 @@ export class Avatar {
       thL: mk(G.limb, M.dark), thR: mk(G.limb, M.dark), shinL: mk(H.flare ? G.flare : G.limb, M.shin), shinR: mk(H.flare ? G.flare : G.limb, M.shin),
     };
     this.balls = { shL: mk(G.sphere, sleeve), shR: mk(G.sphere, sleeve), elL: mk(G.sphere, fore), elR: mk(G.sphere, fore), knL: mk(G.sphere, M.dark), knR: mk(G.sphere, M.dark) };
-    this.hands = [mk(G.sphere, M.glove), mk(G.sphere, M.glove)]; this.cuffs = [mk(G.torus, M.accent), mk(G.torus, M.accent)];
+    this.hands = [mk(G.sphere, M.glove), mk(G.sphere, M.glove)]; this.thumbs = [mk(G.sphere, M.glove), mk(G.sphere, M.glove)]; this.cuffs = [mk(G.torus, M.accent), mk(G.torus, M.accent)];
     this.feet = [0, 1].map(() => { const f = new THREE.Group(); this.group.add(f); const up = mk(G.sphere, M.shoe, f); up.scale.set(0.62, 0.52, 1); up.position.set(0, 0.2, 0); const sole = mk(G.sphere, M.white, f); sole.scale.set(0.68, 0.22, 1.08); sole.position.set(0, -0.2, 0.02); const toe = mk(G.sphere, M.white, f, null); toe.scale.set(0.5, 0.36, 0.4); toe.position.set(0, 0.08, 0.78); return f; });
 
     // head
@@ -246,6 +247,8 @@ export class Avatar {
     this.heat = 0; this.aura = new THREE.Group(); this.aura.visible = false; this.group.add(this.aura);
     const flare = (color, sc, z, op) => { const m = new THREE.Mesh(AURA, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false })); m.scale.setScalar(sc); m.position.z = z; this.aura.add(m); return m; };
     this.auraParts = [flare(INK, 1.07, -0.02, 0.9), flare(tint(H.accent, 0xffd23f, 0.35), 1, -0.01, 0.92), flare(0xfff3b0, 0.7, 0, 0.95)];
+    // the head and shoes are rigid clusters: draw each colour of them in one go (a phone pays per draw)
+    if (!/[?&]batch=0/.test(location.search)) for (const grp of [this.head, ...this.feet, ...(this.crown ? [this.crown] : [])]) mergeRigid(grp, new Set([this.face]));
   }
 
   spike(mk, mat, base, dir, len, rad, flat = 1) {
@@ -258,6 +261,16 @@ export class Avatar {
     // things that trail from the neck
     if (H.extra === 'scarf') for (const sg of [-1, 1]) rib({ anchor: [sg * 0.25, 0, -0.55, 'neck'], n: 11, len: 1.55 + sg * 0.2, width: 0.13, tip: 0.55, color: H.accent, z: -0.42 + sg * 0.03, wind: 0.9, stiff: 0.02, flutter: 0.45, rate: 6 + sg, rest: [0.62, -0.78] });
     if (H.extra === 'cape') for (const k of [-1, 0, 1]) rib({ anchor: [k * 0.34, -0.02, -0.5, 'neck'], n: 9, len: 1.75 - Math.abs(k) * 0.12, width: 0.3, tip: 0.9, color: H.accent, z: -0.44 - Math.abs(k) * 0.02, wind: 0.5, stiff: 0.04, flutter: 0.3, rate: 5 + k, rest: [k * 0.16, -0.98] });
+    if (H.extra === 'streamers') [H.accent, 0xffd23f, 0x23e6ff, 0xff7ab8].forEach((c, k) => rib({ anchor: [(k - 1.5) * 0.16, -0.05, -0.5, 'neck'], n: 10, len: 1.5 + (k % 2) * 0.35, width: 0.07, tip: 0.4, color: c, z: -0.46 - k * 0.01, wind: 1.3, stiff: 0.015, flutter: 0.8, rate: 9 + k, rest: [(k - 1.5) * 0.3, -0.95] }));
+    if (H.extra === 'wings') for (const sg of [-1, 1]) for (const [k, c] of [[0, 0xffffff], [1, H.accent]]) rib({ anchor: [sg * 0.22, -0.12 - k * 0.12, -0.5, 'neck'], n: 7, len: 1.5 - k * 0.45, width: 0.34 - k * 0.08, color: c, z: -0.48 + k * 0.02, wind: 0.15, stiff: 0.3, flutter: 0.22, rate: 7, rest: [sg * 0.8, 0.55 - k * 0.45], shape: 'leaf' });
+    if (H.extra === 'comet') for (const [w, c, l] of [[0.3, 0xff8a3d, 2.5], [0.2, 0xffd23f, 2.2], [0.09, 0xfff6c8, 1.8]]) rib({ anchor: [0, 0.02, -0.5, 'neck'], n: 12, len: l, width: w, tip: 0.05, color: c, z: -0.5 + w * 0.05 - 0.02 + (0.3 - w) * 0.1, wind: 1.6, stiff: 0.012, flutter: 0.35, rate: 6, rest: [0.3, -0.95] });
+    if (H.extra === 'crown') { // a little gold crown sat on top of whatever the hair is doing
+      const gold = this.mat.gold = toonMat(0xffc21a, { rim: 0xfff3b0, spec: 1 }); this.allMats.push(gold);
+      const top = { afro: 1.78, mohawk: 1.3, spikes: 1.5, quiff: 1.38, buns: 1.24 }[style] ?? 1.2, crown = this.crown = new THREE.Group(); crown.position.set(0, top, -0.05); crown.rotation.set(-0.15, 0, -0.14); crown.scale.setScalar(1.55); hd.add(crown);
+      const band = mk(G.band, gold, crown); band.scale.set(0.5, 0.2, 0.5);
+      for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.62, pt = mk(G.cone, gold, crown); pt.position.set(Math.sin(a) * 0.46, 0.08, Math.cos(a) * 0.46); pt.scale.set(0.13, 0.36, 0.13); const gem = mk(G.sphere, i % 2 ? M.accent : M.white, crown, null); gem.scale.setScalar(0.07); gem.position.set(Math.sin(a) * 0.48, 0.48, Math.cos(a) * 0.48); }
+      const jewel = mk(G.sphere, M.accent, crown); jewel.scale.setScalar(0.1); jewel.position.set(0, 0, 0.5);
+    }
     const fringe = (list, rad = 0.24) => { for (const [x, tilt, len] of list) this.spike(mk, hair, [x, 0.72, 0.78], [tilt, -1, 0.12], len, rad, 0.55); };
     if (style === 'spikes') { // swept-back spikes
       const sp = [[-0.75, 0.75, -0.1, -0.9, 0.7, -0.2, 0.85, 0.36], [-0.35, 1.05, 0, -0.45, 1, 0, 1.0, 0.4], [0.1, 1.15, -0.05, 0.15, 1, -0.1, 1.15, 0.42], [0.55, 1.0, -0.1, 0.7, 0.85, -0.1, 1.0, 0.4], [0.85, 0.6, -0.15, 1, 0.45, -0.2, 0.8, 0.34], [-0.2, 0.9, -0.7, -0.2, 0.7, -0.8, 0.9, 0.4], [0.4, 0.85, -0.7, 0.4, 0.6, -0.8, 0.85, 0.38]];
@@ -348,7 +361,7 @@ export class Avatar {
     this.group.scale.set(sc * lx, sc * ly, sc);
     this.group.position.set(lx * j.hipC.x * (1 - sc) + j.hipC.x * (1 - lx), ly * (rig.floorY * (1 - sz) + sz * j.hipC.y * (1 - ps)) + rig.floorY * (1 - ly), 0);
     this.happy = Math.max(0, this.happy - dt * 0.9); this.wow = Math.max(0, this.wow - dt); this.grit = Math.max(0, this.grit - dt); this.bounce = Math.max(0, this.bounce - dt * 3); this.flash = Math.max(0, this.flash - dt * 6);
-    const inkW = 0.02 + 0.014 * S; this.ink.uniforms.uThick.value = inkW; this.inkThin.uniforms.uThick.value = inkW * 0.6;
+    const inkW = 0.026 + 0.02 * S; // a bold line round the whole hero, so they read against a busy world this.ink.uniforms.uThick.value = inkW; this.inkThin.uniforms.uThick.value = inkW * 0.6;
     for (const m of this.allMats) m.uniforms.uFlash.value = this.flash * 0.8;
     const squash = 1 + Math.sin(this.bounce * Math.PI) * 0.1;
     this.breath += dt * (1.7 + Math.min(2.5, rig.energy) * 1.4); const br = 1 + Math.sin(this.breath) * 0.02; // breathing, faster after a workout
@@ -375,6 +388,8 @@ export class Avatar {
     [[j.elL, j.wrL, j.haL], [j.elR, j.wrR, j.haR]].forEach(([el, wr, ha], i) => {
       tB.subVectors(wr, el).normalize(); const hnd = this.hands[i], cf = this.cuffs[i];
       hnd.position.set(ha.x, ha.y, za * 1.1); hnd.quaternion.setFromUnitVectors(UP, tB); hnd.scale.set(hr * 0.9, hr * 1.12, hr * 0.8);
+      const th = this.thumbs[i], inw = Math.sign(j.chest.x - ha.x) || (i ? -1 : 1); // a mitten thumb on the side toward the body
+      th.position.set(ha.x + inw * hr * 0.9 - tB.x * hr * 0.25, ha.y - tB.y * hr * 0.25 + hr * 0.1, za * 1.1 + hr * 0.4); th.scale.set(hr * 0.42, hr * 0.56, hr * 0.42); th.rotation.z = -inw * 0.5;
       cf.position.set(wr.x, wr.y, za * 1.02); cf.quaternion.setFromUnitVectors(FWD, tB); cf.scale.setScalar(ra * 0.95);
     });
     [[j.anL, j.ftL, -1], [j.anR, j.ftR, 1]].forEach(([an, ft, sg], i) => {
@@ -435,5 +450,5 @@ export class Avatar {
     this.shadow.position.set(j.hipC.x, rig.floorY + 0.03, 0.15); this.shadow.scale.set(sw, sw * 0.62, 1); this.shadow.material.opacity = 0.34 / (1 + lift * 0.5);
   }
 
-  dispose() { this.group.removeFromParent(); for (const m of this.allMats) m.dispose(); this.ink.dispose(); this.inkThin.dispose(); this.faceMat.dispose(); for (const m of this.auraParts) m.material.dispose(); for (const r of this.ribbons) { r.mesh.geometry.dispose(); r.mesh.material.dispose(); } }
+  dispose() { this.group.removeFromParent(); this.group.traverse(o => { if (o.userData.merged) o.geometry.dispose(); }); for (const m of this.allMats) m.dispose(); this.ink.dispose(); this.inkThin.dispose(); this.faceMat.dispose(); for (const m of this.auraParts) m.material.dispose(); for (const r of this.ribbons) { r.mesh.geometry.dispose(); r.mesh.material.dispose(); } }
 }

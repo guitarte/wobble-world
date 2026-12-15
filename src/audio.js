@@ -48,6 +48,11 @@ const TRACKS = {
     lead: [0, _, 3, 5, 7, _, 10, 7, 5, _, 3, _, 0, _, _, _, 7, _, 10, 12, 10, _, 7, 5, 3, _, 5, 3, 0, _, _, _], leadType: 'bell', pad: true,
   },
   // light and breezy, for flying
+  climb: { // Cloud Climb: a bright, bouncy tune whose tune keeps stepping upward
+    bpm: 126, root: 62, chords: [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]],
+    k: 'x...x...x...x...', s: '....x.......x..x', c: '....x.......x...', h: '..x...x...x...x.', bass: '0..0..0.0..0..5.', arp: '0.2.4.2.1.3.4.3.', stab: '..x...x...x...x.',
+    lead: [0, _, 2, _, 4, _, 7, _, 4, _, 7, _, 9, _, _, _, 7, _, 9, _, 11, _, 12, _, 11, _, 12, _, 14, _, _, _], leadType: 'square', pad: true,
+  },
   sky: {
     bpm: 122, root: 64, chords: [[0, 4, 7], [5, 9, 12], [-3, 0, 4], [-5, -1, 2]],
     k: 'x.....x...x.....', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', bass: '0...0..00...5...', arp: '0.1.2.4.2.1.3.2.',

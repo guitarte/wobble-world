@@ -16,7 +16,7 @@ export const PALETTE = {
   skin: [0xffdcc2, 0xffcfa8, 0xe8b088, 0xc98a5e, 0xa5694a, 0x6f4530],
 };
 export const CUTS = ['hoodie', 'tee', 'flares'];
-export const EXTRAS = ['none', 'scarf', 'cape'];
+export const EXTRAS = ['none', 'scarf', 'cape', 'streamers', 'wings', 'crown', 'comet'];
 export const NAMES = ['Ace', 'Blip', 'Comet', 'Dash', 'Echo', 'Fizz', 'Gizmo', 'Halo', 'Jinx', 'Kiwi', 'Luna', 'Moxie', 'Nix', 'Orbit', 'Pip', 'Quill', 'Rocket', 'Sky', 'Turbo', 'Vex', 'Wink', 'Yoyo', 'Zap', 'Zuzu'];
 export { HAIR_STYLES, EMBLEMS };
 
@@ -31,7 +31,7 @@ export function makeHero(c) {
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 export function randomChoices() {
   const main = pick(PALETTE.main); let accent = pick(PALETTE.accent); if (accent === main) accent = 0xffffff;
-  return { name: pick(NAMES), main, accent, skin: pick(PALETTE.skin), hair: pick(PALETTE.hair), hairStyle: pick(HAIR_STYLES), emblem: pick(EMBLEMS), extra: pick(EXTRAS), cut: pick(CUTS) };
+  return { name: pick(NAMES), main, accent, skin: pick(PALETTE.skin), hair: pick(PALETTE.hair), hairStyle: pick(HAIR_STYLES), emblem: pick(EMBLEMS), extra: pick(EXTRAS.slice(0, 3)), cut: pick(CUTS) };
 }
 // The choices that would rebuild a ready-made hero, as a starting point for the creator.
 export function choicesOf(h) {

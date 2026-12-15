@@ -1,6 +1,7 @@
 // Dot Says: Coach Dot calls out things to do. If the call starts with
 // "Dot says", do it as fast as you can. If it does not, it is a trick, and
 // anyone who moves gets caught out. The calls come faster as the game goes on.
+import * as THREE from 'three';
 import { rnd, pick, clamp } from './kit.js';
 import { Coach } from './dance.js';
 
@@ -24,6 +25,17 @@ const ACTS = [
   { name: 'Stand on one leg!', legs: true, hold: 0.4, pose: () => P(OUT, OUT, { legs: ONE }), bot: { arms: [OUT, OUT], legs: ONE }, test: (p, j, S) => Math.abs(j.anL.y - j.anR.y) > 0.35 * S },
 ];
 
+let DRUM = null;
+function drumTex() {
+  if (DRUM) return DRUM;
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d');
+  for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? '#fff6e0' : '#ff5a78'; x.fillRect(i * 32, 0, 32, 256); }
+  for (const [y, col] of [[0, '#ffc531'], [226, '#ffc531']]) { x.fillStyle = col; x.fillRect(0, y, 512, 30); }
+  x.strokeStyle = '#22d3c5'; x.lineWidth = 10; x.lineJoin = 'round'; x.beginPath(); for (let i = 0; i <= 16; i++) x.lineTo(i * 32, i % 2 ? 70 : 186); x.stroke();
+  x.fillStyle = '#2a1a4a'; x.fillRect(0, 28, 512, 5); x.fillRect(0, 223, 512, 5);
+  DRUM = new THREE.CanvasTexture(c); DRUM.colorSpace = THREE.SRGBColorSpace; DRUM.wrapS = THREE.RepeatWrapping; return DRUM;
+}
+
 export class DotSays {
   static id = 'dot'; static title = 'Dot Says'; static blurb = 'Only move when Coach Dot says so'; static icon = 'dot';
   static colors = ['#5fd04a', '#1f8f6a']; static theme = 'meadow'; static music = 'toy'; static stars = [1000, 1900, 2800];
@@ -33,7 +45,7 @@ export class DotSays {
     this.app = app; this.time = 75; this.done = false; this.phase = 'rest'; this.T = 2.0; this.W = 3.6; this.n = 0; this.clock = 0; this.finale = false;
     this.st = {}; this.act = null; this.trick = false; this.lastTrick = true; this.recent = []; this.tricks = 0; this.fooledN = 0; this.first = false;
     this.coach = new Coach(app, 0x5fd04a); this.coach.h = 3.9; this.coach.rise = 3.2; this.coach.wide = 0.6; // high enough to be seen over a player standing in the middle
-    this.coach.riser.material.color.set(0xfff1d6); this.coach.riser.material.emissiveIntensity = 0.08;
+    const rm = this.coach.riser.material; rm.color.set(0xffffff); rm.emissiveIntensity = 0.06; rm.map = drumTex(); rm.needsUpdate = true; // a striped toy drum to stand on
   }
   start() { this.app.hud.setTimer(this.time); this.app.hud.setStatus('Watch for DOT SAYS'); }
   state(slot) { return this.st[slot] || (this.st[slot] = { done: false, hold: 0, was: false, fooled: false, streak: 0, best: 0 }); }

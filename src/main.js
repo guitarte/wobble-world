@@ -1,8 +1,4 @@
-import '@fontsource/fredoka/400.css';
-import '@fontsource/fredoka/500.css';
-import '@fontsource/fredoka/600.css';
-import '@fontsource/fredoka/700.css';
-import '@fontsource/bangers/400.css';
+import './fonts.css';
 import './style.css';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -16,6 +12,7 @@ import { MARKUP } from './markup.js';
 import { Tracker, Rig, PLAYER_COLORS, PLAYER_CSS, PLAYER_NAMES } from './tracking.js';
 import { SimSource, buildSkeleton } from './sim.js';
 import { Avatar } from './avatar.js';
+import { bestStars, totalStars, needFor, isUnlocked, nextUnlock, recordStars, dailyId, dailyDone, recordDaily } from './rewards.js';
 import { HeroBook, portrait, makeHero, choicesOf, PALETTE, CUTS, EXTRAS, NAMES, HAIR_STYLES, EMBLEMS } from './heroes.js';
 import { FX } from './fx.js';
 import { AudioEngine } from './audio.js';
@@ -35,16 +32,24 @@ import { ToppleTower } from './games/topple.js';
 import { FreezeFrame } from './games/freeze.js';
 import { DotSays } from './games/dotsays.js';
 import { WobbleBowl } from './games/bowl.js';
+import { BeatBurst } from './games/beat.js';
+import { SplatParty } from './games/splat.js';
+import { CloudClimb } from './games/climb.js';
+import { TossFair } from './games/toss.js';
 import { Mirror } from './mirror.js';
 import { StageCam } from './stagecam.js';
+import { Party, TROPHY } from './party.js';
+import { Photos } from './photos.js';
+import { Demo, DEMOS } from './demo.js';
+ICONS.party = TROPHY;
 
 // The game library, a page of five at a time. The mirror page needs a real camera: it
 // shows the players themselves, in their own room, with the game drawn on top.
 const PAGES = [
-  { name: 'Action', games: [JellyJam, ShapeUp, CometKeeper, PaperChop, PowBlocks] },
-  { name: 'Sports and party', games: [BalloonBop, WingIt, LaserLeap, TurboTrot, WobbleBowl] },
-  { name: 'Dance and brain', games: [DanceClass, DanceBattle, FreezeFrame, DotSays, ToppleTower] },
-  { name: 'Mirror mode', camera: true, opts: { ar: true }, games: [BalloonBop, PaperChop, JellyJam, PowBlocks, ToppleTower, FreezeFrame] },
+  { name: 'Action', games: [JellyJam, ShapeUp, CometKeeper, PaperChop, PowBlocks, TossFair] },
+  { name: 'Sports and party', games: [SplatParty, CloudClimb, BalloonBop, WingIt, LaserLeap, TurboTrot, WobbleBowl] },
+  { name: 'Dance and brain', games: [BeatBurst, DanceClass, DanceBattle, FreezeFrame, DotSays, ToppleTower] },
+  { name: 'Mirror mode', camera: true, opts: { ar: true }, games: [BeatBurst, SplatParty, TossFair, BalloonBop, PaperChop, JellyJam, PowBlocks, ToppleTower, FreezeFrame] },
 ];
 const GAMES = [...new Set(PAGES.flatMap(p => p.games))];
 // The hero creator, one choice at a time.
@@ -53,8 +58,9 @@ const STEPS = [
   { key: 'main', title: 'Outfit colour', opts: PALETTE.main, color: true }, { key: 'accent', title: 'Trim colour', opts: PALETTE.accent, color: true }, { key: 'cut', title: 'Outfit', opts: CUTS, full: true },
   { key: 'emblem', title: 'Badge', opts: EMBLEMS }, { key: 'extra', title: 'Extras', opts: EXTRAS, full: true }, { key: 'name', title: 'Name', opts: NAMES, text: true },
 ];
-const LOOKS = { spikes: 'Spikes', tails: 'Twin tails', quiff: 'Quiff', flow: 'Long', afro: 'Curls', mohawk: 'Crest', bob: 'Bob', pony: 'Ponytail', buns: 'Buns', hoodie: 'Hoodie', tee: 'T-shirt', flares: 'Flares', none: 'Nothing', scarf: 'Scarf', cape: 'Cape' };
+const LOOKS = { spikes: 'Spikes', tails: 'Twin tails', quiff: 'Quiff', flow: 'Long', afro: 'Curls', mohawk: 'Crest', bob: 'Bob', pony: 'Ponytail', buns: 'Buns', hoodie: 'Hoodie', tee: 'T-shirt', flares: 'Flares', none: 'Nothing', scarf: 'Scarf', cape: 'Cape', streamers: 'Streamers', wings: 'Wings', crown: 'Crown', comet: 'Comet tail' };
 const cssOf = (c) => '#' + new THREE.Color(c).getHexString();
+const starRow = (n) => `<span class="mystars">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}">★</i>`).join('')}</span>`;
 const cap = (t) => t[0].toUpperCase() + t.slice(1);
 const CAM_D = 13;
 const LOOK_UP = { x: 0, y: 3.2 };
@@ -84,7 +90,7 @@ class App {
     this.audio = new AudioEngine();
     this.hud = new HUD(this);
     this.heroes = new HeroBook(); this.page = 0;
-    this.mirror = new Mirror(this); this.ar = false; this.ws = 1;
+    this.mirror = new Mirror(this); this.ar = false; this.ws = 1; this.photos = new Photos(this);
     this.tracker = new Tracker(); this.sim = null;
     this.avatars = new Array(4).fill(null);
     this.scores = [0, 0, 0, 0]; this.seen = new Set();
@@ -97,6 +103,12 @@ class App {
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.38, 0.45, 1.0); this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
     this.comic = new ComicPass(); this.composer.addPass(this.comic);
+    // The scene's depth, for the comic pass to push the background back. The scene is drawn into
+    // the composer's second target, and nothing after it writes depth there (see comic.js).
+    if (qs.get('depth') !== '0') {
+      const dt = new THREE.DepthTexture(4, 4); dt.type = THREE.UnsignedIntType; this.composer.renderTarget2.depthTexture = dt;
+      this.comic.uniforms.tDepth.value = dt; this.comic.uniforms.uDepthOn.value = 1;
+    }
 
     this.tracker.onJoin = (p) => this.onJoin(p); this.tracker.onLeave = (p) => this.onLeave(p);
     window.addEventListener('resize', () => this.resize()); this.resize();
@@ -177,14 +189,14 @@ class App {
     try { navigator.wakeLock?.request('screen').catch(() => {}); } catch (e) { /* optional */ }
     const g = qs.get('game'); const G = g && GAMES.find(x => x.id === g);
     this.page = (+qs.get('page') || 1) - 1;
-    if (G) this.startGame(G, { genre: qs.get('genre') || 'pop', lesson: qs.has('lesson') ? +qs.get('lesson') - 1 : undefined, ar: qs.has('ar') }); else this.enterMenu();
+    if (qs.has('party')) { this.enterMenu(); this.startParty(); } else if (G) this.startGame(G, { genre: qs.get('genre') || (G.dance ? 'pop' : undefined), lesson: qs.has('lesson') ? +qs.get('lesson') - 1 : undefined, ar: qs.has('ar') }); else this.enterMenu();
   }
   // Mirror mode on or off. In it, bodies stay where the camera sees them and the heroes step aside.
   setAR(on) {
     on = !!on && (this.tracker.mode === 'camera' || qs.has('ar')); if (this.ar === on) return; this.ar = on;
     if (this.tracker.mode === 'camera') { this.tracker.setFit(!on); this.tracker.maxSide = on ? 1280 : 720; }
     this.mirror.set(on); this.avatarRoot.visible = !on; this.env.hidden = on; this.rootEl.classList.toggle('ar', on);
-    this.bloom.strength = on ? 0.22 : 0.38; this.comic.uniforms.uInk.value = on ? 0.7 : 1;
+    this.bloom.strength = on ? 0.22 : 0.38; this.comic.uniforms.uInk.value = on ? 0.7 : 1; if (this.comic.uniforms.tDepth.value) this.comic.uniforms.uDepthOn.value = on ? 0 : 1;
     if (!on) this.ws = 1;
   }
   // Where the ground is, and how far to each side players can reach. Games size and place
@@ -212,7 +224,7 @@ class App {
   // On menus the hand is a stretched pointer, so aim the pretend player's hand where its cursor lands under the real pointer.
   aimPointer() {
     if (!this.sim || !this.ptr) return; let { x, y } = this.ptr;
-    if (this.phase === 'menu' || this.phase === 'genre' || this.phase === 'results') { const p0 = this.players.find(p => p.slot === 0); if (p0) { x = p0.rig.uncursorX(x); y = p0.rig.uncursorY(y); } }
+    if (this.phase === 'menu' || this.phase === 'genre' || this.phase === 'results' || this.phase === 'cup' || this.phase === 'podium') { const p0 = this.players.find(p => p.slot === 0); if (p0) { x = p0.rig.uncursorX(x); y = p0.rig.uncursorY(y); } }
     this.sim.pointer.x = x; this.sim.pointer.y = y;
   }
 
@@ -227,7 +239,7 @@ class App {
   }
   // ------------------------------------------------------------ feel
   resetFeel() {
-    this.heat = [0, 0, 0, 0]; this.heatIdle = [0, 0, 0, 0]; this.fire = [false, false, false, false];
+    this.heat = [0, 0, 0, 0]; this.heatIdle = [0, 0, 0, 0]; this.fire = [false, false, false, false]; this.boosted = [false, false, false, false]; for (let i = 0; i < 4; i++) this.hud?.setBoost(i, false);
     this.stats = [0, 1, 2, 3].map(() => ({ t: 0, hand: 0, jumps: 0, travel: 0, reach: 0, low: 0, fire: 0 }));
     for (let s = 0; s < 4; s++) this.hud?.setHot(s, false);
   }
@@ -236,7 +248,7 @@ class App {
   feel(p, a, dt, playing) {
     const s = p.slot, r = p.rig, j = r.j, S = r.S, whole = this.avatarRoot.scale.x === 1;
     const lift = Math.min(j.anL.y, j.anR.y) - r.floorY, up = r.legsSeen ? lift > 0.36 * S : r.jump > 0.6;
-    if (up) this.air[s] += dt;
+    if (up) { this.air[s] += dt; if (playing && this.air[s] > 0.2 && this.air[s] - dt <= 0.2) this.photos.moment(s, 3, 'Big jump!'); }
     else if (!r.legsSeen || lift < 0.22 * S) {
       if (this.air[s] > 0.09 && this.air[s] < 1.3) {
         const hard = Math.min(1, 0.55 + this.air[s]); a?.land(hard); this.audio.thud(hard); this.fx.shake(0.03);
@@ -261,7 +273,7 @@ class App {
     if (Math.max(j.haL.y, j.haR.y) > j.head.y + 0.25 * S) st.reach += dt; if (r.crouch > 0.5) st.low += dt; if (this.fire[s]) st.fire += dt;
   }
   ignite(slot) {
-    this.fire[slot] = true; this.hud.setHot(slot, true); this.audio.fire(); this.avatars[slot]?.cheer(1); this.cam.punch(0.12);
+    this.fire[slot] = true; this.photos.moment(slot, 6, 'On fire!'); this.hud.setHot(slot, true); this.audio.fire(); this.avatars[slot]?.cheer(1); this.cam.punch(0.12);
     const p = this.tracker.players[slot]; if (!p) return;
     this.fx.word({ x: p.j.head.x, y: Math.min(2.4, p.j.head.y + 1.5 * p.rig.S) }, 'ON FIRE!', '#ffd23f', '#ff5a36');
     this.fx.ring(p.j.chest, 0xffd23f, 3.2, 0.5); this.fx.burst(p.j.chest, { count: 36, colors: [0xffd23f, 0xff7a1a, 0xffffff], speed: 9, up: 3 });
@@ -285,22 +297,26 @@ class App {
 
   botIntent(i, p, bot, t) {
     if ((this.phase === 'play' || this.phase === 'count' || this.phase === 'intro') && this.game?.botIntent) return this.game.botIntent(i, p, bot, t, this.phase === 'play');
-    if (this.phase === 'menu' || this.phase === 'genre' || this.phase === 'results') { // idle: wave now and then
+    if (this.phase === 'menu' || this.phase === 'genre' || this.phase === 'results' || this.phase === 'cup' || this.phase === 'podium') { // idle: wave now and then
       const w = i > 0 && Math.sin(t * 0.5 + i * 2.2) > 0.6; return w ? { arms: i % 2 ? [null, [70 + Math.sin(t * 9) * 14, 70]] : [[70 + Math.sin(t * 9) * 14, 70], null] } : {};
     }
     return {};
   }
 
   // ------------------------------------------------------------ menu
-  exitButton() { return { x: -7.2, y: 3.75, w: 1.1, h: 1.1, dwell: 1.6, cls: 'exit', quiet: true, html: ICONS.home, onSelect: () => this.toMenu() }; }
+  exitButton() { return { x: -7.2, y: 3.75, w: 1.1, h: 1.1, dwell: 2, cls: 'exit', quiet: true, html: ICONS.home, onSelect: () => this.toMenu() }; }
   enterMenu() {
-    this.cleanupGame(); this.phase = 'menu'; this.setAR(false); this.cam.baseTo = 0; this.cam.beat = 0.3;
+    this.cleanupGame(); if (this.party) { this.party.hideBoard(); this.party = null; } this.phase = 'menu'; this.setAR(false); this.cam.baseTo = 0; this.cam.beat = 0.3;
     if (this.make) { const { slot } = this.make; this.make = null; this.heroes.wear(slot, null); this.dress(slot); } // a hero left half-made is dropped
     this.hud.only = null;
     this.setWorld('meadow'); this.audio.playMusic('menu'); this.audio.duck(false);
     $('menu-title').classList.add('on'); $('pip').classList.toggle('on', this.tracker.mode === 'camera');
     this.showMenu();
   }
+  // Gentle pace: every game that does not follow the music runs at three quarters speed, for little ones
+  get gentle() { if (qs.has('gentle')) return true; try { return localStorage.getItem('ww-gentle') === '1'; } catch (e) { return false; } }
+  set gentle(v) { try { localStorage.setItem('ww-gentle', v ? '1' : '0'); } catch (e) { /* fine */ } }
+  paceOf(G) { return this.gentle && !G.dance && G.id !== 'beat' ? 0.75 : 1; }
   sideButton(x, html, colors, onSelect, o = {}) { return { x, y: 0.3, w: 2.1, h: 1.5, cls: 'side mini', colors, html, onSelect, ...o }; }
   showMenu() {
     const pages = PAGES.filter(pg => !pg.camera || this.tracker.mode === 'camera' || qs.has('ar')), pg = pages[this.page % pages.length], n = pg.games.length;
@@ -308,11 +324,14 @@ class App {
     $('menu-note').textContent = pg.camera ? 'Mirror mode: see yourself in the game!' : `${pg.name} (${this.page + 1} of ${pages.length}): hold a hand on a game to play!`;
     const cards = pg.games.map((G, i) => {
       const best = this.best(G.id);
-      return { x: (i - (n - 1) / 2) * (n > 5 ? 2.58 : 3.08), y: 2.5, w: n > 5 ? 2.44 : 2.84, h: 2.3, cls: n > 5 ? 'slim' : '', colors: G.colors, html: `${ICONS[G.icon]}<h3>${G.title}</h3><p>${G.blurb}</p>${best ? `<span class="bestv">Best ${best.toLocaleString()}</span>` : ''}`, onSelect: () => (G.dance ? this.enterGenre(G) : this.startGame(G, pg.opts)) };
+      const gap = n > 8 ? 1.74 : n > 7 ? 1.94 : n > 6 ? 2.2 : n > 5 ? 2.58 : 3.08; // seven or eight cards are narrower still
+      return { x: (i - (n - 1) / 2) * gap, y: 2.5, w: gap - (n > 6 ? 0.12 : n > 5 ? 0.14 : 0.24), h: 2.3, cls: n > 7 ? 'slim tiny eight' : n > 6 ? 'slim tiny' : n > 5 ? 'slim' : '', colors: G.colors, html: `${ICONS[G.icon]}<h3>${G.title}</h3><p>${G.blurb}</p>${best ? `<span class="bestv">Best ${best.toLocaleString()}</span>` : ''}${starRow(bestStars(G.id))}${G.id === dailyId(GAMES.map(g => g.id)) ? `<span class="daily ${dailyDone() ? 'done' : ''}">${dailyDone() ? 'Daily ✓' : 'Daily pick'}</span>` : ''}`, onSelect: () => (G.dance ? this.enterGenre(G) : this.startGame(G, pg.opts)) };
     });
     if (pg.camera) for (const c of cards) c.html += `<span class="cam">${ICONS.mirror}</span>`;
     cards.push(this.sideButton(-6.85, `${ICONS.hero}<h3>Heroes</h3>`, ['#ff8a3d', '#d6306f'], () => this.enterHeroes()));
+    cards.push(this.sideButton(-6.85, `${ICONS.gentle}<h3>Gentle pace</h3><span class="onoff">${this.gentle ? 'On' : 'Off'}</span>`, this.gentle ? ['#7cf05a', '#1f9f6a'] : ['#4fb8ff', '#3a4fd0'], () => { this.gentle = !this.gentle; this.audio.select?.(); this.hud.banner(this.gentle ? 'Gentle pace' : 'Full speed', '#fff', 1.4, this.gentle ? 'Games run a bit slower, for little ones' : 'Games run at full speed', 'low'); this.showMenu(); }, { y: -1.55, cls: 'side mini' + (this.gentle ? ' gentle' : '') }));
     if (pages.length > 1) cards.push(this.sideButton(6.85, `${ICONS.more}<h3>More games</h3>`, ['#8f6bff', '#5a35d6'], () => { this.page = (this.page + 1) % pages.length; this.showMenu(); }, { repeat: true }));
+    cards.push(this.sideButton(6.85, `${ICONS.party}<h3>Party cup</h3>`, ['#ffd23f', '#ff7a1a'], () => this.startParty(), { y: -1.55, cls: 'side mini party' }));
     this.hud.setButtons(cards);
   }
 
@@ -328,7 +347,7 @@ class App {
   enterHeroes() {
     if (this.busy) return; this.busy = true;
     this.hud.wipe('#ff8a3d', () => {
-      this.phase = 'genre'; this.hud.only = null; $('menu-title').classList.add('on'); $('menu-note').textContent = 'Hold a hand on a hero to become them';
+      this.phase = 'genre'; this.hud.only = null; $('menu-title').classList.add('on'); { const nx = nextUnlock(); $('menu-note').textContent = `Hold a hand on a hero to become them · Star jar ${totalStars()} ★${nx ? ` · ${nx.name} at ${nx.need}` : ''}`; }
       this.showHeroes(); this.hud.banner('Pick your hero', '#fff', 1.8, '', 'low');
     }).then(() => { this.busy = false; });
   }
@@ -363,10 +382,12 @@ class App {
     const m = this.make, st = STEPS[m.step], per = st.opts.length > 5 ? 4 : 5, pages = Math.ceil(st.opts.length / per), pg = m.page % pages, list = st.opts.slice(pg * per, pg * per + per);
     const n = list.length + (pages > 1 ? 1 : 0), xs = (i) => (i - (n - 1) / 2) * 3.08, last = m.step === STEPS.length - 1;
     $('menu-note').textContent = `Step ${m.step + 1} of ${STEPS.length}: ${st.title}`;
+    const locked = (v) => st.key === 'extra' && !isUnlocked(v);
     const cards = list.map((v, i) => {
       const html = st.color ? `<i class="swatch" style="background:${cssOf(v)}"></i>` : st.text ? `<h3 class="word">${v}</h3>`
         : `<img class="${st.full ? 'full' : ''}" src="${portrait(this.renderer, makeHero({ ...m.c, [st.key]: v }), 224, st.full)}" alt=""><h3>${LOOKS[v] || cap(v)}</h3>`;
-      return { x: xs(i), y: 2.5, w: 2.84, h: 2.3, cls: 'hero opt', repeat: true, colors: [cssOf(m.c.main), '#2a2148'], html: html + (m.c[st.key] === v ? '<span class="bestv">Picked</span>' : ''), onSelect: () => { m.c[st.key] = v; this.wearDraft(); this.showCreator(); } };
+      return { x: xs(i), y: 2.5, w: 2.84, h: 2.3, repeat: true, colors: [cssOf(m.c.main), '#2a2148'], html: html + (locked(v) ? `<span class="lock">★ ${needFor(v)}</span>` : '') + (m.c[st.key] === v ? '<span class="bestv">Picked</span>' : ''), cls: 'hero opt' + (locked(v) ? ' locked' : ''),
+        onSelect: () => { if (locked(v)) { this.hud.banner(`${needFor(v) - totalStars()} more stars`, '#ffd23f', 1.6, `Earn stars in any game to unlock ${LOOKS[v]}`, 'low'); this.audio.fizzle?.(); return; } m.c[st.key] = v; this.wearDraft(); this.showCreator(); } };
     });
     if (pages > 1) cards.push({ x: xs(n - 1), y: 2.5, w: 2.84, h: 2.3, cls: 'hero', repeat: true, colors: ['#8f6bff', '#5a35d6'], html: `${ICONS.more}<h3>More</h3><p>Page ${pg + 1} of ${pages}</p>`, onSelect: () => { m.page = pg + 1; this.showCreator(); } });
     cards.push(this.sideButton(-6.85, `${ICONS.back}<h3>Back</h3>`, ['#8f6bff', '#5a35d6'], () => { if (m.step === 0) this.leaveCreator(false); else { m.step--; m.page = 0; this.showCreator(); } }, { repeat: m.step > 0 }));
@@ -400,13 +421,40 @@ class App {
     this.hud.banner('Pick a lesson', '#fff', 1.8, '', 'low'); this.audio.playMusic(g.music);
   }
 
+  // ------------------------------------------------------------ party cup
+  // Four games in a row, chosen by a spinning reel; cup points after each, a podium at the end.
+  startParty() {
+    if (this.busy) return; this.busy = true;
+    const last = this.party?.games?.map(G => G.id) || [];
+    this.party = new Party(this, [PAGES[0].games, PAGES[1].games, [BeatBurst, DanceBattle, FreezeFrame, DotSays, ToppleTower]], +qs.get('rounds') || 4, last);
+    this.hud.wipe('#ffd23f', () => this.enterCup()).then(() => { this.busy = false; });
+  }
+  enterCup() {
+    this.cleanupGame(); this.setAR(false); this.phase = 'cup'; this.phaseT = qs.has('fast') ? 0.6 : 9; this.cam.baseTo = 0; this.cam.beat = 0.6;
+    this.setWorld('stage', 0xffd23f); this.audio.playMusic('menu'); this.audio.duck(false);
+    this.party.showBoard();
+    this.hud.setButtons([
+      { ...this.exitButton(), quiet: false, onSelect: () => this.toMenu() },
+      { x: 6.35, y: 2.55, w: 2.5, h: 1.9, cls: 'side', colors: ['#2fe0a0', '#12a877'], html: `${ICONS.more}<h3>Let's go!</h3>`, onSelect: () => this.cupGo() },
+    ]);
+  }
+  cupGo() { const P = this.party; if (!P || this.phase !== 'cup') return; this.phase = 'cup-go'; const G = P.next; this.startGame(G, { genre: G.dance ? Object.keys(GENRES)[Math.floor(Math.random() * Object.keys(GENRES).length)] : undefined, party: true }); if (P.finalRound) setTimeout(() => { if (this.party === P && this.phase === 'intro') { this.hud.banner('Final round!', '#ffd23f', 1.8, 'Cup points count double', 'low'); this.audio.hype(true); } }, 900); }
+  enterPodium() {
+    this.cleanupGame(); this.phase = 'podium'; this.phaseT = 0; this.cam.baseTo = 0.035;
+    this.setWorld('stage', 0xffd23f); this.audio.playMusic('win'); this.audio.fanfare();
+    this.winSlots = this.party.showPodium(); this.nextRing = 0.6; this.nextFw = 0.5; this.fwLeft = 24; this.resultsBtns = false;
+    for (const s of this.winSlots) this.avatars[s]?.cheer(1);
+    this.fx.confetti({ x: -5, y: 0 }, 120); this.fx.confetti({ x: 5, y: 0 }, 120); this.fx.speedLines(); this.cam.punch(0.3);
+  }
+
   // ------------------------------------------------------------ game flow
   best(id) { try { return +localStorage.getItem('ww-best-' + id) || 0; } catch (e) { return 0; } }
   cleanupGame() {
-    this.game?.dispose?.(); this.game = null; this.root.clear(); this.fx.clear(); for (const a of this.avatars) if (a) a.size = 1;
-    this.paused = false; this.awayT = 0; this.rootEl.classList.remove('paused'); this.awardQ = []; this.resetFeel();
+    if (this.coachDemo) { this.coachDemo.coach.avatar.dispose(); this.coachDemo = null; }
+    this.game?.dispose?.(); this.game = null; this.root.clear(); this.root.visible = true; this.fx.clear(); for (const a of this.avatars) if (a) a.size = 1;
+    this.paused = false; this.awayT = 0; this.rootEl.classList.remove('paused'); this.awardQ = []; this.resetFeel(); this.photos.reset();
     this.hud.hideTop(); this.hud.hideHowto(); this.hud.hideResults(); this.hud.clearButtons(); this.hud.hint('');
-    $('menu-title').classList.remove('on'); $('pip').classList.remove('on');
+    $('menu-title').classList.remove('on'); $('pip').classList.remove('on'); this.party?.hideBoard();
   }
   startGame(G, opts = {}) {
     if (this.busy) return; this.busy = true; this.lastGame = [G, opts];
@@ -418,13 +466,23 @@ class App {
       this.game = new G(this, opts);
       this.hud.showTop(G.title); for (const p of this.players) this.hud.setScore(p.slot, 0);
       this.hud.howto(G, this.game.label || genre?.name || (this.ar ? 'Mirror mode' : '')); this.hud.setButtons([this.exitButton()]);
+      // Coach Dot acts the moves out beside the card (?coach=0 leaves the card alone)
+      const showMe = DEMOS[G.id] && !G.dance && qs.get('coach') !== '0'; this.hud.howEl.classList.toggle('demo', !!showMe);
+      if (showMe) this.coachDemo = new Demo(this, G.id, new THREE.Color(G.colors[0]).getHex());
       this.phase = 'intro'; this.phaseT = qs.has('fast') ? 0.3 : 4.2;
     }).then(() => { this.busy = false; });
   }
   addScore(slot, pts, pos, o = {}) {
+    // catch-up help: a player far behind gets a quarter more for each hit, so a little one can stay in the race
+    if (pts > 0 && this.phase === 'play' && this.seen.size > 1 && qs.get('boost') !== '0') {
+      let lead = 0; for (const s of this.seen) lead = Math.max(lead, this.scores[s]);
+      const on = lead >= 300 && this.scores[slot] < lead * 0.6; if (on) pts = Math.max(pts + 5, Math.round(pts * 1.25 / 5) * 5);
+      if (on !== !!this.boosted[slot]) { this.boosted[slot] = on; this.hud.setBoost(slot, on); }
+    }
     this.scores[slot] = Math.max(0, this.scores[slot] + pts); this.hud.setScore(slot, this.scores[slot], o.sub);
     if (pos) this.fx.popup(pos, o.text ?? (pts > 0 ? '+' + pts : String(pts)), o.color ?? PLAYER_CSS[slot], o.cls || '');
     if (pts > 0 && o.cheer !== 0) this.avatars[slot]?.cheer(o.cheer ?? 0.5);
+    if (this.phase === 'play' && pts > 0) this.photos.moment(slot, 1 + Math.min(4, pts / 120), pts >= 300 ? 'Mega move!' : pts >= 100 ? 'Big hit!' : 'Got one!');
     if (this.phase === 'play') {
       // keep scoring and the heat builds; slower games give more for each success. A penalty puts the fire out.
       if (pts > 0 && o.cheer !== 0 && o.heat !== 0) {
@@ -437,7 +495,8 @@ class App {
   }
   // The round is over: everything stops dead for a breath while the whistle goes, then the scoreboard.
   finish() {
-    if (this.phase !== 'play') return; this.phase = 'finish'; this.phaseT = qs.has('fast') ? 0.05 : 1.75; this.setPaused(false);
+    if (this.phase !== 'play') return;
+    for (const p of this.players) if (!this.photos.shots[p.slot]) this.photos.moment(p.slot, 0.1, 'Game face'); this.phase = 'finish'; this.phaseT = qs.has('fast') ? 0.05 : 1.75; this.setPaused(false);
     const timed = typeof this.game.time === 'number' && this.game.time <= 0.05;
     this.hud.banner(timed ? "Time's up!" : 'Finish!', '#ffd23f', 1.7, '', 'finish'); this.hud.clearButtons(); this.hud.hint('');
     this.audio.whistle(); this.audio.setMuffle(true); this.fx.speedLines(); this.fx.impact(); this.fx.shake(0.35); this.cam.punch(0.3);
@@ -454,9 +513,20 @@ class App {
     const best = this.best(G.id), isBest = top > best && top > 0;
     if (isBest) { try { localStorage.setItem('ww-best-' + G.id, top); } catch (e) { /* fine */ } }
     this.hud.hideTop(); this.hud.clearButtons(); this.hud.hint('');
-    this.hud.showResults({ title: custom.title || (rows.length > 1 ? (rows[1].score === rows[0].score ? "It's a tie!" : `${rows[0].name} wins!`) : 'Nice moves!'), rows, stars, best, isBest, note: custom.note });
+    this.clearStage();
+    let note = custom.note;
+    const before = totalStars(), daily = recordDaily(G.id, GAMES.map(g => g.id), stars), jar = recordStars(G.id, stars, before);
+    if (daily) { const id = this.resultsId = (this.resultsId || 0) + 1; setTimeout(() => { if (this.phase === 'results' && this.resultsId === id) { this.hud.banner('Daily pick done!', '#7cf05a', 1.8, 'Bonus star in the jar', 'low'); this.audio.star(2); } }, 2700); }
+    if (!note && jar.gained > 0) { const nx = nextUnlock(); note = `<span class="jar">★ +${jar.gained}</span> Star jar ${jar.after}${nx ? ` · ${nx.name} at ${nx.need}` : ' · everything unlocked!'}`; }
+    if (jar.opened.length) { const u = jar.opened[jar.opened.length - 1], id = daily ? this.resultsId : (this.resultsId = (this.resultsId || 0) + 1); setTimeout(() => { if (this.phase !== 'results' || this.resultsId !== id) return; this.hud.banner(`${u.name} unlocked!`, '#ffd23f', 2.4, 'Find it in Make your hero', 'low'); this.audio.fanfare(); this.fx.confetti({ x: 0, y: 2 }, 90); this.cam.punch(0.2); }, daily ? 4800 : 3400); }
+    if (this.party) { // cup points for this round go under the scores
+      const got = this.party.record(G, slots, this.scores); this.party.keepPhotos(G, this.photos.shots);
+      const cup = slots.map(s => `<b style="color:${PLAYER_CSS[s]}">${PLAYER_NAMES[s]}</b> +${got[s].p}`).join(' · ');
+      note = `${ICONS.party}Cup points: ${cup || 'none'}`;
+    }
+    this.hud.showResults({ title: custom.title || (rows.length > 1 ? (rows[1].score === rows[0].score ? "It's a tie!" : `${rows[0].name} wins!`) : 'Nice moves!'), rows, stars, best, isBest, note, cup: !!this.party });
     this.audio.duck(true); this.audio.fanfare();
-    this.winSlots = rows.filter(r => r.slot !== undefined && r.score === rows[0].score).map(r => r.slot); this.nextRing = 0.6; for (const w of this.winSlots) this.avatars[w]?.cheer(1);
+    this.winSlots = rows.filter(r => r.slot !== undefined && r.score === rows[0].score).map(r => r.slot); this.photos.show(slots, this.winSlots); this.nextRing = 0.6; for (const w of this.winSlots) this.avatars[w]?.cheer(1);
     this.fx.confetti({ x: -5, y: 0 }, 70); this.fx.confetti({ x: 5, y: 0 }, 70);
     this.resultsBtns = false; this.nextFw = 0.9; this.fwLeft = 3 + stars * 4; this.fx.speedLines();
     // the camera eases toward the winners, and everyone still on stage gets an award
@@ -464,6 +534,12 @@ class App {
     const here = slots.filter(s => this.tracker.players[s]);
     this.awardQ = this.giveAwards(here).map((w, i) => ({ ...w, at: 1.9 + i * 0.45 }));
     this.resetFeel();
+  }
+  // The scoreboard is about the players: whatever the game left lying about goes poof.
+  clearStage() {
+    const v = new THREE.Vector3(); let n = 0;
+    for (const o of this.root.children) { if (!o.visible || n >= 14) continue; o.getWorldPosition(v); if (Math.abs(v.x) > 9 || v.y > 6 || v.z < -12) continue; n++; this.fx.burst({ x: v.x, y: v.y, z: v.z + 0.3 }, { count: 7, colors: [0xffffff, 0xfff6dc], speed: 3, size: 0.3, gravity: -1 }); }
+    this.root.visible = false;
   }
   setPaused(on) {
     if (this.paused === on) return; this.paused = on; this.rootEl.classList.toggle('paused', on); this.awayT = 0;
@@ -499,24 +575,40 @@ class App {
     if (this.tracker.mode === 'camera' && ar !== this.pipAr) { this.pipAr = ar; const w = ar >= 1 ? 2.3 : Math.max(1.25, 2.3 * ar); $('pip').style.setProperty('--pw', w); $('pip').style.setProperty('--ph', w / ar); }
     if (this.phase === 'menu' || this.phase === 'genre') this.hud.hint(players.length ? this.tracker.advice() : (this.sim ? '' : 'Step in front of the camera to join'));
     else if (this.phase === 'intro') {
-      this.phaseT -= dt; this.game.idle?.(dt, t);
+      this.phaseT -= dt; this.game.idle?.(dt, t); this.coachDemo?.update(dt, t);
       if (this.phaseT <= 0) { this.hud.hideHowto(); this.phase = 'count'; this.phaseT = 0; this.countN = 4; }
     } else if (this.phase === 'count') {
-      this.phaseT -= dt; this.game.idle?.(dt, t);
+      this.phaseT -= dt; this.game.idle?.(dt, t); this.coachDemo?.update(dt, t);
       if (this.phaseT <= 0) {
         this.countN--; this.phaseT = qs.has('fast') ? 0.1 : 0.8;
         if (this.countN > 0) { this.hud.count(this.countN); this.audio.count(); this.cam.punch(0.07); }
-        else { this.hud.count('GO!'); this.audio.go(); this.cam.punch(0.2); this.phase = 'play'; this.game.start(); }
+        else { this.hud.count('GO!'); this.audio.go(); this.cam.punch(0.2); this.phase = 'play'; if (this.coachDemo) { this.coachDemo.dispose(); this.coachDemo = null; this.audio.whoosh(false); } this.game.start(); }
       }
     } else if (this.phase === 'play') {
       // nobody in front of a real camera: hold the round until someone steps back in
       if (this.tracker.mode === 'camera') {
         if (players.length ? this.paused : !this.paused) { this.awayT += dt; if (this.awayT > (this.paused ? 0.35 : 1.1)) this.setPaused(!this.paused); } else this.awayT = 0;
       }
-      if (!this.paused) this.game.update(this.fx.stopT > 0 ? dt * 0.06 : dt, t, players);
+      if (!this.paused) this.game.update((this.fx.stopT > 0 ? dt * 0.06 : dt) * this.paceOf(this.game.constructor), t, players);
       if (this.game.done) this.finish();
     } else if (this.phase === 'finish') {
       this.phaseT -= dt; if (this.phaseT <= 0) this.toResults();
+    } else if (this.phase === 'cup') {
+      // the next round starts by itself unless somebody is choosing something
+      this.hud.hint(this.players.length ? `Next game in ${Math.max(0, Math.ceil(this.phaseT))}... or hold Let's go!` : (this.sim ? '' : 'Step in front of the camera to join'));
+      if (!this.hud.buttons.some(b => b.p > 0.05)) this.phaseT -= dt;
+      if (this.phaseT <= 0 && !this.busy) { this.hud.hint(''); this.cupGo(); }
+    } else if (this.phase === 'podium') {
+      this.phaseT += dt; this.fx.rain(dt * 0.8);
+      if (this.phaseT > this.nextRing) { this.nextRing = this.phaseT + 0.75; for (const wp of players) if (this.winSlots.includes(wp.slot)) { this.fx.ring(wp.rig.j.chest, 0xffd23f, 2.6, 0.7, 0.5); this.avatars[wp.slot]?.cheer(0.6); } }
+      if (this.phaseT > this.nextFw && this.fwLeft > 0) { this.fwLeft--; this.nextFw = this.phaseT + 0.25 + Math.random() * 0.4; this.fx.firework((Math.random() - 0.5) * 14, 0.5 + Math.random() * 3.2, PLAYER_COLORS[Math.floor(Math.random() * 4)]); this.audio.pop(Math.floor(Math.random() * 8)); }
+      if (this.phaseT > 3 && !this.resultsBtns) {
+        this.resultsBtns = true;
+        this.hud.setButtons([
+          { x: -6, y: 1.95, w: 3, h: 2.3, cls: 'side', colors: ['#8f6bff', '#5a35d6'], html: `${ICONS.home}<h3>Menu</h3>`, onSelect: () => this.toMenu() },
+          { x: 6, y: 1.95, w: 3, h: 2.3, cls: 'side', colors: ['#ffd23f', '#ff7a1a'], html: `${ICONS.party}<h3>New cup</h3>`, onSelect: () => this.startParty() },
+        ]);
+      }
     } else if (this.phase === 'results') {
       this.phaseT += dt; this.fx.rain(dt * 0.5);
       if (this.awardQ.length && this.phaseT > this.awardQ[0].at) {
@@ -531,6 +623,15 @@ class App {
       }
       // fireworks: one for every star earned, then a few more for luck
       if (this.phaseT > this.nextFw && this.fwLeft > 0) { this.fwLeft--; this.nextFw = this.phaseT + 0.35 + Math.random() * 0.5; const c = PLAYER_COLORS[Math.floor(Math.random() * 4)]; this.fx.firework((Math.random() - 0.5) * 13, 0.5 + Math.random() * 3, c); this.audio.pop(Math.floor(Math.random() * 8)); }
+      if (this.phaseT > 2.2 && !this.resultsBtns && this.party) {
+        this.resultsBtns = true; const P = this.party, go = () => { if (this.busy) return; this.busy = true; this.hud.wipe('#ffd23f', () => (P.over ? this.enterPodium() : this.enterCup())).then(() => { this.busy = false; }); };
+        this.cupNext = go; this.cupAuto = qs.has('fast') ? 3 : 14;
+        this.hud.setButtons([
+          { x: -6, y: 1.95, w: 3, h: 2.3, cls: 'side', colors: ['#8f6bff', '#5a35d6'], html: `${ICONS.home}<h3>Stop the cup</h3>`, onSelect: () => this.toMenu() },
+          { x: 6, y: 1.95, w: 3, h: 2.3, cls: 'side', colors: ['#ffd23f', '#ff7a1a'], html: `${ICONS.party}<h3>${P.over ? 'Cup final!' : 'Next round'}</h3>`, onSelect: go },
+        ]);
+      }
+      if (this.party && this.resultsBtns && this.phaseT > this.cupAuto && !this.busy && !this.hud.buttons.some(b => b.fired || b.p > 0.05)) { this.cupAuto = Infinity; this.hud.buttons.find(b => b.html.includes('Cup final') || b.html.includes('Next round'))?.el.click(); }
       if (this.phaseT > 2.2 && !this.resultsBtns) {
         this.resultsBtns = true; const [G, opts] = this.lastGame;
         this.hud.setButtons([
@@ -547,6 +648,7 @@ class App {
     const cu = this.comic.uniforms; cu.uFlash.value = this.fx.flashAmt; cu.uImpact.value = this.fx.impactAmt > 0.3 ? 1 : 0;
     cu.uSlip.value = (this.ar ? 0.15 : 0.32) + Math.min(1.2, this.fx.shakeAmt) * 2.6;
     if (this.lowFx) this.renderer.render(this.scene, this.camera); else this.composer.render(dt);
+    this.photos.take(); // while the picture is still on the canvas
 
     this.fpsAcc += dt; this.fpsN++;
     if (this.fpsAcc > 2) { this.fps = this.fpsN / this.fpsAcc; this.fpsAcc = 0; this.fpsN = 0; this.pace(this.fps); }

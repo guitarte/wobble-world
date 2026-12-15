@@ -8,7 +8,7 @@ The whole thing is drawn like a living comic: cel-shaded heroes with ink outline
 
 ## Games
 
-Fifteen games, spread over three pages of the menu. Point at "More games" to turn the page.
+Nineteen games, spread over three pages of the menu. Point at "More games" to turn the page.
 
 | Game | What you do |
 | --- | --- |
@@ -27,8 +27,21 @@ Fifteen games, spread over three pages of the menu. Point at "More games" to tur
 | Freeze Frame | Musical statues. Dance while the music plays, then freeze when it stops. Snapper the camera bot sweeps its searchlight looking for wobbles, then takes the picture. Bold poses score a bonus. |
 | Dot Says | Coach Dot calls out things to do. If the call says DOT SAYS, do it fast. If it does not, it is a trick, and anyone who moves is caught out. |
 | Topple Tower | Step under falling blocks to stack them on your head, then move gently, because a tall tower sways. Six blocks make a tower that flies off to the bank. Do not catch the cactus. |
+| Beat Burst | A rhythm game for the whole body. Rings fly in on the beat of the song; punch or reach each one as it lands. Pairs, ducks, gold rings and combos, with charts written from the song's sections. |
+| Splat Party | Your hands are paintbrushes on a giant canvas. Cover the most canvas in your colour to win: paint over others to steal it, jump for a full-body splat, and punch paint bombs. |
+| Cloud Climb | Everyone has a climbing wall. Reach up, grab the glowing hold and pull it down to climb, hand over hand. Gold holds, rain clouds that splash you back down, a summit every 25 metres, and the world sinks away below. |
+| Toss Fair | A fairground shooting gallery. Swing a hand fast to throw a water balloon the way you swung, at cardboard critters gliding along two rails. The back row and the gold star score more; do not soak the grumpy cloud. |
 
 Every game ends with a double-points finale, and every game has its own original music.
+
+### Party cup, stars and helpers
+
+- **Party cup.** A menu button that plays four games in a row, picked by a slot reel, with cup points for places and stars, standings between rounds, a double-points final round, a podium and a photo album.
+- **Photo finish.** Each player's best moment is snapped during play and pinned up beside the scoreboard (a real camera photo when playing with a camera).
+- **Star jar.** Each game card shows the most stars earned there. The total unlocks new extras in the hero creator: streamers (4 stars), wings (10), a crown (18) and a comet tail (28). One game a day is the daily pick: two stars in it adds a bonus star.
+- **Coach Dot shows the move.** While a game's how-to card is up, Coach Dot acts out what to do, for players who cannot read yet.
+- **Catch-up boost.** A player far behind the leader scores a quarter more for each hit, so younger players stay in the race.
+- **Gentle pace.** A menu switch that runs every game not tied to the music at three quarters speed, for little ones.
 
 ### Polish that runs through every game
 
@@ -43,7 +56,7 @@ Every game ends with a double-points finale, and every game has its own original
 
 ### Mirror mode
 
-With a camera, a fourth menu page appears: Mirror mode. The games on it (Balloon Bop, Paper Chop, Jelly Jam, Pow Blocks, Topple Tower and Freeze Frame) show the live camera picture of your real room and your real selves, with the game drawn on top, instead of the heroes and the cartoon world. Each player gets a ring in their colour around each hand, and everything in the game is sized to how big the players look on camera.
+With a camera, a fourth menu page appears: Mirror mode. The games on it (Beat Burst, Splat Party, Toss Fair, Balloon Bop, Paper Chop, Jelly Jam, Pow Blocks, Topple Tower and Freeze Frame) show the live camera picture of your real room and your real selves, with the game drawn on top, instead of the heroes and the cartoon world. Each player gets a ring in their colour around each hand, and everything in the game is sized to how big the players look on camera.
 
 ### Heroes
 
