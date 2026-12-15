@@ -35,6 +35,7 @@ import { BeatBurst } from './games/beat.js';
 import { Mirror } from './mirror.js';
 import { StageCam } from './stagecam.js';
 import { Party, TROPHY } from './party.js';
+import { Photos } from './photos.js';
 ICONS.party = TROPHY;
 
 // The game library, a page of five at a time. The mirror page needs a real camera: it
@@ -83,7 +84,7 @@ class App {
     this.audio = new AudioEngine();
     this.hud = new HUD(this);
     this.heroes = new HeroBook(); this.page = 0;
-    this.mirror = new Mirror(this); this.ar = false; this.ws = 1;
+    this.mirror = new Mirror(this); this.ar = false; this.ws = 1; this.photos = new Photos(this);
     this.tracker = new Tracker(); this.sim = null;
     this.avatars = new Array(4).fill(null);
     this.scores = [0, 0, 0, 0]; this.seen = new Set();
@@ -241,7 +242,7 @@ class App {
   feel(p, a, dt, playing) {
     const s = p.slot, r = p.rig, j = r.j, S = r.S, whole = this.avatarRoot.scale.x === 1;
     const lift = Math.min(j.anL.y, j.anR.y) - r.floorY, up = r.legsSeen ? lift > 0.36 * S : r.jump > 0.6;
-    if (up) this.air[s] += dt;
+    if (up) { this.air[s] += dt; if (playing && this.air[s] > 0.2 && this.air[s] - dt <= 0.2) this.photos.moment(s, 3, 'Big jump!'); }
     else if (!r.legsSeen || lift < 0.22 * S) {
       if (this.air[s] > 0.09 && this.air[s] < 1.3) {
         const hard = Math.min(1, 0.55 + this.air[s]); a?.land(hard); this.audio.thud(hard); this.fx.shake(0.03);
@@ -266,7 +267,7 @@ class App {
     if (Math.max(j.haL.y, j.haR.y) > j.head.y + 0.25 * S) st.reach += dt; if (r.crouch > 0.5) st.low += dt; if (this.fire[s]) st.fire += dt;
   }
   ignite(slot) {
-    this.fire[slot] = true; this.hud.setHot(slot, true); this.audio.fire(); this.avatars[slot]?.cheer(1); this.cam.punch(0.12);
+    this.fire[slot] = true; this.photos.moment(slot, 6, 'On fire!'); this.hud.setHot(slot, true); this.audio.fire(); this.avatars[slot]?.cheer(1); this.cam.punch(0.12);
     const p = this.tracker.players[slot]; if (!p) return;
     this.fx.word({ x: p.j.head.x, y: Math.min(2.4, p.j.head.y + 1.5 * p.rig.S) }, 'ON FIRE!', '#ffd23f', '#ff5a36');
     this.fx.ring(p.j.chest, 0xffd23f, 3.2, 0.5); this.fx.burst(p.j.chest, { count: 36, colors: [0xffd23f, 0xff7a1a, 0xffffff], speed: 9, up: 3 });
@@ -313,7 +314,8 @@ class App {
     $('menu-note').textContent = pg.camera ? 'Mirror mode: see yourself in the game!' : `${pg.name} (${this.page + 1} of ${pages.length}): hold a hand on a game to play!`;
     const cards = pg.games.map((G, i) => {
       const best = this.best(G.id);
-      return { x: (i - (n - 1) / 2) * (n > 5 ? 2.58 : 3.08), y: 2.5, w: n > 5 ? 2.44 : 2.84, h: 2.3, cls: n > 5 ? 'slim' : '', colors: G.colors, html: `${ICONS[G.icon]}<h3>${G.title}</h3><p>${G.blurb}</p>${best ? `<span class="bestv">Best ${best.toLocaleString()}</span>` : ''}`, onSelect: () => (G.dance ? this.enterGenre(G) : this.startGame(G, pg.opts)) };
+      const gap = n > 6 ? 2.2 : n > 5 ? 2.58 : 3.08; // seven cards (the mirror page) are narrower still
+      return { x: (i - (n - 1) / 2) * gap, y: 2.5, w: gap - (n > 6 ? 0.12 : n > 5 ? 0.14 : 0.24), h: 2.3, cls: n > 6 ? 'slim tiny' : n > 5 ? 'slim' : '', colors: G.colors, html: `${ICONS[G.icon]}<h3>${G.title}</h3><p>${G.blurb}</p>${best ? `<span class="bestv">Best ${best.toLocaleString()}</span>` : ''}`, onSelect: () => (G.dance ? this.enterGenre(G) : this.startGame(G, pg.opts)) };
     });
     if (pg.camera) for (const c of cards) c.html += `<span class="cam">${ICONS.mirror}</span>`;
     cards.push(this.sideButton(-6.85, `${ICONS.hero}<h3>Heroes</h3>`, ['#ff8a3d', '#d6306f'], () => this.enterHeroes()));
@@ -436,7 +438,7 @@ class App {
   best(id) { try { return +localStorage.getItem('ww-best-' + id) || 0; } catch (e) { return 0; } }
   cleanupGame() {
     this.game?.dispose?.(); this.game = null; this.root.clear(); this.fx.clear(); for (const a of this.avatars) if (a) a.size = 1;
-    this.paused = false; this.awayT = 0; this.rootEl.classList.remove('paused'); this.awardQ = []; this.resetFeel();
+    this.paused = false; this.awayT = 0; this.rootEl.classList.remove('paused'); this.awardQ = []; this.resetFeel(); this.photos.reset();
     this.hud.hideTop(); this.hud.hideHowto(); this.hud.hideResults(); this.hud.clearButtons(); this.hud.hint('');
     $('menu-title').classList.remove('on'); $('pip').classList.remove('on'); this.party?.hideBoard();
   }
@@ -457,6 +459,7 @@ class App {
     this.scores[slot] = Math.max(0, this.scores[slot] + pts); this.hud.setScore(slot, this.scores[slot], o.sub);
     if (pos) this.fx.popup(pos, o.text ?? (pts > 0 ? '+' + pts : String(pts)), o.color ?? PLAYER_CSS[slot], o.cls || '');
     if (pts > 0 && o.cheer !== 0) this.avatars[slot]?.cheer(o.cheer ?? 0.5);
+    if (this.phase === 'play' && pts > 0) this.photos.moment(slot, 1 + Math.min(4, pts / 120), pts >= 300 ? 'Mega move!' : pts >= 100 ? 'Big hit!' : 'Got one!');
     if (this.phase === 'play') {
       // keep scoring and the heat builds; slower games give more for each success. A penalty puts the fire out.
       if (pts > 0 && o.cheer !== 0 && o.heat !== 0) {
@@ -469,7 +472,8 @@ class App {
   }
   // The round is over: everything stops dead for a breath while the whistle goes, then the scoreboard.
   finish() {
-    if (this.phase !== 'play') return; this.phase = 'finish'; this.phaseT = qs.has('fast') ? 0.05 : 1.75; this.setPaused(false);
+    if (this.phase !== 'play') return;
+    for (const p of this.players) if (!this.photos.shots[p.slot]) this.photos.moment(p.slot, 0.1, 'Game face'); this.phase = 'finish'; this.phaseT = qs.has('fast') ? 0.05 : 1.75; this.setPaused(false);
     const timed = typeof this.game.time === 'number' && this.game.time <= 0.05;
     this.hud.banner(timed ? "Time's up!" : 'Finish!', '#ffd23f', 1.7, '', 'finish'); this.hud.clearButtons(); this.hud.hint('');
     this.audio.whistle(); this.audio.setMuffle(true); this.fx.speedLines(); this.fx.impact(); this.fx.shake(0.35); this.cam.punch(0.3);
@@ -494,7 +498,7 @@ class App {
     }
     this.hud.showResults({ title: custom.title || (rows.length > 1 ? (rows[1].score === rows[0].score ? "It's a tie!" : `${rows[0].name} wins!`) : 'Nice moves!'), rows, stars, best, isBest, note, cup: !!this.party });
     this.audio.duck(true); this.audio.fanfare();
-    this.winSlots = rows.filter(r => r.slot !== undefined && r.score === rows[0].score).map(r => r.slot); this.nextRing = 0.6; for (const w of this.winSlots) this.avatars[w]?.cheer(1);
+    this.winSlots = rows.filter(r => r.slot !== undefined && r.score === rows[0].score).map(r => r.slot); this.photos.show(slots, this.winSlots); this.nextRing = 0.6; for (const w of this.winSlots) this.avatars[w]?.cheer(1);
     this.fx.confetti({ x: -5, y: 0 }, 70); this.fx.confetti({ x: 5, y: 0 }, 70);
     this.resultsBtns = false; this.nextFw = 0.9; this.fwLeft = 3 + stars * 4; this.fx.speedLines();
     // the camera eases toward the winners, and everyone still on stage gets an award
@@ -610,6 +614,7 @@ class App {
     const cu = this.comic.uniforms; cu.uFlash.value = this.fx.flashAmt; cu.uImpact.value = this.fx.impactAmt > 0.3 ? 1 : 0;
     cu.uSlip.value = (this.ar ? 0.15 : 0.32) + Math.min(1.2, this.fx.shakeAmt) * 2.6;
     if (this.lowFx) this.renderer.render(this.scene, this.camera); else this.composer.render(dt);
+    this.photos.take(); // while the picture is still on the canvas
 
     this.fpsAcc += dt; this.fpsN++;
     if (this.fpsAcc > 2) { this.fps = this.fpsN / this.fpsAcc; this.fpsAcc = 0; this.fpsN = 0; this.pace(this.fps); }

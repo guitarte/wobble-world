@@ -69,7 +69,7 @@ html, body { margin: 0; height: 100%; background: var(--ink); overflow: hidden; 
 @keyframes wiggle { from { transform: rotate(-9deg) scale(1.05); } to { transform: rotate(9deg) scale(1.15); } }
 .btn h3 { margin: .1em 0 0; font-size: calc(var(--u) * 0.47); line-height: .95; text-shadow: var(--ol), .08em .1em 0 var(--ink); white-space: nowrap; }
 .btn p { margin: .3em .5em 0; font-size: calc(var(--u) * 0.185); font-weight: 600; color: var(--ink); background: var(--paper); border: calc(var(--u) * 0.03) solid var(--ink); padding: .16em .55em; text-align: center; line-height: 1.12; transform: rotate(-1.2deg); }
-.btn.slim h3 { font-size: calc(var(--u) * 0.4); } .btn.slim p { font-size: calc(var(--u) * 0.165); margin: .3em .35em 0; } /* six cards on one page */
+.btn.slim h3 { font-size: calc(var(--u) * 0.4); } .btn.slim.tiny h3 { font-size: calc(var(--u) * 0.34); } .btn.slim.tiny p { font-size: calc(var(--u) * 0.15); } .btn.slim p { font-size: calc(var(--u) * 0.165); margin: .3em .35em 0; } /* six cards on one page */
 .btn .cam { position: absolute; left: 3%; top: 4%; width: 17%; line-height: 0; transform: rotate(-6deg); } .btn .cam svg { width: 100%; max-height: none; }
 .btn .bestv { position: absolute; right: 3%; top: 4%; font-size: calc(var(--u) * 0.16); background: var(--sun); color: var(--ink); border: calc(var(--u) * 0.028) solid var(--ink); padding: .1em .5em; font-weight: 700; transform: rotate(5deg); }
 .btn.lesson h3 { font-size: calc(var(--u) * 0.5); } .btn.lesson em { font-style: normal; font-weight: 700; font-size: calc(var(--u) * 0.2); color: var(--ink); background: var(--sun); border: calc(var(--u) * 0.03) solid var(--ink); padding: .05em .6em; margin-top: .25em; transform: rotate(1.5deg); }
@@ -273,3 +273,15 @@ button.big:disabled { opacity: .6; cursor: wait; }
 .res-foot.cup .note { display: flex; align-items: center; gap: .3em; } .res-foot.cup .note svg { width: 1.4em; height: 1.4em; }
 .btn.party { animation: btn-in .5s cubic-bezier(.2, 1.4, .4, 1) backwards, partyglow 1.4s ease-in-out infinite alternate; }
 @keyframes partyglow { to { filter: drop-shadow(0 0 calc(var(--u) * 0.12) var(--sun)); } }
+
+/* ---- Photo finish: each player's best moment, pinned up beside the scoreboard */
+#photos { position: absolute; inset: 0; pointer-events: none; }
+.photo { position: absolute; left: calc(50% + (var(--x) - 0.92) * var(--u)); top: calc(50% - (var(--y) + 1.08) * var(--u)); width: calc(var(--u) * 1.84); background: #fff; padding: calc(var(--u) * 0.07) calc(var(--u) * 0.07) 0; border: calc(var(--u) * 0.045) solid var(--ink); box-shadow: calc(var(--u) * 0.1) calc(var(--u) * 0.1) 0 var(--ink); transform: rotate(var(--r)); animation: snap .55s cubic-bezier(.2, 1.5, .4, 1) backwards; }
+.photo canvas { display: block; width: 100%; height: auto; aspect-ratio: 300 / 360; border: calc(var(--u) * 0.03) solid var(--ink); background: var(--ink); }
+.photo .cap { display: flex; flex-direction: column; align-items: center; padding: .1em 0 .2em; color: var(--ink); line-height: 1; }
+.photo .cap b { font-family: 'Bangers', sans-serif; font-weight: 400; letter-spacing: .04em; font-size: calc(var(--u) * 0.3); color: var(--pc); text-shadow: var(--ol); }
+.photo .cap span { font-weight: 700; font-size: calc(var(--u) * 0.17); margin-top: .1em; }
+.photo::before { content: ''; position: absolute; left: 50%; top: calc(var(--u) * -0.14); width: calc(var(--u) * 0.7); height: calc(var(--u) * 0.22); background: rgba(255, 246, 220, .85); border: 1px solid rgba(20, 12, 42, .25); transform: translateX(-50%) rotate(-4deg); }
+.photo.win { box-shadow: 0 0 0 calc(var(--u) * 0.06) var(--sun), calc(var(--u) * 0.1) calc(var(--u) * 0.1) 0 var(--ink); }
+.photo.win::after { content: '★'; position: absolute; right: calc(var(--u) * -0.2); top: calc(var(--u) * -0.2); width: calc(var(--u) * 0.6); height: calc(var(--u) * 0.6); display: grid; place-items: center; background: var(--sun); color: var(--ink); font-size: calc(var(--u) * 0.36); clip-path: var(--burst); animation: wiggle .5s ease-in-out infinite alternate; }
+@keyframes snap { from { transform: translateY(-60%) scale(1.6) rotate(calc(var(--r) * -4)); opacity: 0; } }
