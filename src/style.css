@@ -306,3 +306,5 @@ button.big:disabled { opacity: .6; cursor: wait; }
 @keyframes daily { to { transform: translateX(-50%) rotate(-2deg) scale(1.1); } }
 .btn .onoff { position: absolute; right: 4%; top: 6%; font: 700 calc(var(--u) * 0.15)/1 Fredoka, sans-serif; text-transform: uppercase; background: var(--paper); color: var(--ink); border: calc(var(--u) * 0.025) solid var(--ink); padding: .2em .45em; }
 .btn.gentle .onoff { background: var(--sun); }
+.btn.slim.tiny.eight h3 { font-size: calc(var(--u) * 0.3); } .btn.slim.tiny.eight p { font-size: calc(var(--u) * 0.14); }
+.btn:has(.cam) .mystars { left: 24%; }

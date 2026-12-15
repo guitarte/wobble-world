@@ -49,7 +49,7 @@ const PAGES = [
   { name: 'Action', games: [JellyJam, ShapeUp, CometKeeper, PaperChop, PowBlocks, TossFair] },
   { name: 'Sports and party', games: [SplatParty, CloudClimb, BalloonBop, WingIt, LaserLeap, TurboTrot, WobbleBowl] },
   { name: 'Dance and brain', games: [BeatBurst, DanceClass, DanceBattle, FreezeFrame, DotSays, ToppleTower] },
-  { name: 'Mirror mode', camera: true, opts: { ar: true }, games: [BeatBurst, BalloonBop, PaperChop, JellyJam, PowBlocks, ToppleTower, FreezeFrame] },
+  { name: 'Mirror mode', camera: true, opts: { ar: true }, games: [BeatBurst, SplatParty, BalloonBop, PaperChop, JellyJam, PowBlocks, ToppleTower, FreezeFrame] },
 ];
 const GAMES = [...new Set(PAGES.flatMap(p => p.games))];
 // The hero creator, one choice at a time.
@@ -324,8 +324,8 @@ class App {
     $('menu-note').textContent = pg.camera ? 'Mirror mode: see yourself in the game!' : `${pg.name} (${this.page + 1} of ${pages.length}): hold a hand on a game to play!`;
     const cards = pg.games.map((G, i) => {
       const best = this.best(G.id);
-      const gap = n > 6 ? 2.2 : n > 5 ? 2.58 : 3.08; // seven cards (the mirror page) are narrower still
-      return { x: (i - (n - 1) / 2) * gap, y: 2.5, w: gap - (n > 6 ? 0.12 : n > 5 ? 0.14 : 0.24), h: 2.3, cls: n > 6 ? 'slim tiny' : n > 5 ? 'slim' : '', colors: G.colors, html: `${ICONS[G.icon]}<h3>${G.title}</h3><p>${G.blurb}</p>${best ? `<span class="bestv">Best ${best.toLocaleString()}</span>` : ''}${starRow(bestStars(G.id))}${G.id === dailyId(GAMES.map(g => g.id)) ? `<span class="daily ${dailyDone() ? 'done' : ''}">${dailyDone() ? 'Daily ✓' : 'Daily pick'}</span>` : ''}`, onSelect: () => (G.dance ? this.enterGenre(G) : this.startGame(G, pg.opts)) };
+      const gap = n > 7 ? 1.94 : n > 6 ? 2.2 : n > 5 ? 2.58 : 3.08; // seven or eight cards are narrower still
+      return { x: (i - (n - 1) / 2) * gap, y: 2.5, w: gap - (n > 6 ? 0.12 : n > 5 ? 0.14 : 0.24), h: 2.3, cls: n > 7 ? 'slim tiny eight' : n > 6 ? 'slim tiny' : n > 5 ? 'slim' : '', colors: G.colors, html: `${ICONS[G.icon]}<h3>${G.title}</h3><p>${G.blurb}</p>${best ? `<span class="bestv">Best ${best.toLocaleString()}</span>` : ''}${starRow(bestStars(G.id))}${G.id === dailyId(GAMES.map(g => g.id)) ? `<span class="daily ${dailyDone() ? 'done' : ''}">${dailyDone() ? 'Daily ✓' : 'Daily pick'}</span>` : ''}`, onSelect: () => (G.dance ? this.enterGenre(G) : this.startGame(G, pg.opts)) };
     });
     if (pg.camera) for (const c of cards) c.html += `<span class="cam">${ICONS.mirror}</span>`;
     cards.push(this.sideButton(-6.85, `${ICONS.hero}<h3>Heroes</h3>`, ['#ff8a3d', '#d6306f'], () => this.enterHeroes()));
