@@ -45,7 +45,7 @@ function makeBalloon(color) {
 export class TossFair {
   static id = 'toss'; static title = 'Toss Fair'; static blurb = 'Fling water balloons at the fairground critters'; static icon = 'toss';
   static colors = ['#ff9248', '#2b6fd6']; static theme = 'sunset'; static music = 'toy'; static stars = [1500, 2800, 4200];
-  static howto = ['Swing a hand fast to throw a water balloon', 'It flies the way you swing: aim at the critters', 'The back row and the gold star score more', 'Do not soak the grumpy cloud!'];
+  static howto = ['Swing a hand fast to throw', 'The balloon flies the way you swing', 'Back row and gold star score more', 'Do not soak the grumpy cloud!'];
 
   constructor(app) {
     this.app = app; this.time = 75; this.elapsed = 0; this.done = false; this.rush = false; this.items = []; this.shots = []; this.cool = {}; this.hits = [0, 0, 0, 0]; this.thrown = [0, 0, 0, 0];
@@ -101,7 +101,7 @@ export class TossFair {
       const S = p.rig.S, c = this.cool[p.slot] || (this.cool[p.slot] = [0, 0]);
       for (let h = 0; h < 2; h++) {
         c[h] -= dt; const v = p.rig.handVel[h], hand = h ? p.j.haR : p.j.haL;
-        if (c[h] <= 0 && Math.hypot(v.x, v.y) > 4.2 * S && hand.y > p.j.hipC.y + 0.25 * S) { c[h] = 0.5; this.throwFrom(p, h); }
+        if (c[h] <= 0 && Math.hypot(v.x, v.y) > 3.8 * S && hand.y > p.j.hipC.y + 0.25 * S) { c[h] = 0.5; this.throwFrom(p, h); }
       }
     }
 
