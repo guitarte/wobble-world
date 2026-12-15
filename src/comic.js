@@ -7,11 +7,12 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 export class ComicPass extends Pass {
   constructor() {
     super();
-    this.uniforms = { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(1280, 720) }, uDot: { value: 6 }, uSlip: { value: 1 }, uInk: { value: 1 }, uFlash: { value: 0 }, uImpact: { value: 0 } };
+    this.uniforms = { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(1280, 720) }, uDot: { value: 6 }, uSlip: { value: 1 }, uInk: { value: 1 }, uFlash: { value: 0 }, uImpact: { value: 0 }, tDepth: { value: null }, uNear: { value: 0.1 }, uFar: { value: 600 }, uFocus: { value: 13 }, uDepthOn: { value: 0 }, uHaze: { value: new THREE.Color(0x1b0638) } };
     this.material = new THREE.ShaderMaterial({
       uniforms: this.uniforms, depthTest: false, depthWrite: false,
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
-      fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uDot, uSlip, uInk, uFlash, uImpact; varying vec2 vUv;
+      fragmentShader: `#include <packing>
+        uniform sampler2D tDiffuse, tDepth; uniform vec2 uRes; uniform float uDot, uSlip, uInk, uFlash, uImpact, uNear, uFar, uFocus, uDepthOn; uniform vec3 uHaze; varying vec2 vUv;
         float luma(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
         void main(){
           vec2 px = 1.0 / uRes, d = vUv - 0.5; float r2 = dot(d, d);
@@ -23,6 +24,18 @@ export class ComicPass extends Pass {
           vec3 e = texture2D(tDiffuse, vUv + vec2(o.x, -o.y)).rgb, f = texture2D(tDiffuse, vUv - vec2(o.x, -o.y)).rgb;
           float edge = length(a - b) + length(e - f);
           float ink = smoothstep(0.42, 0.9, edge) * uInk;
+          // depth: the stage the players stand on stays sharp and loud; the world behind it
+          // goes a little softer, quieter and hazier, so the heroes and the game read first
+          float far = 0.0;
+          if (uDepthOn > 0.5) {
+            float z = -perspectiveDepthToViewZ(texture2D(tDepth, vUv).x, uNear, uFar);
+            far = smoothstep(uFocus + 5.0, uFocus + 40.0, z) * uDepthOn;
+            vec3 soft = (a + b + e + f + c * 2.0) / 6.0;
+            c = mix(c, soft, far * 0.7);
+            float lf = luma(c); c = mix(c, mix(vec3(lf), c, 0.72), far);
+            c = mix(c, uHaze, far * 0.16);
+            ink *= 1.0 - far * 0.75;
+          }
           // halftone: dots that grow as the tone gets darker
           float l = luma(c);
           vec2 hp = mat2(0.866, -0.5, 0.5, 0.866) * gl_FragCoord.xy / uDot;

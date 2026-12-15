@@ -95,6 +95,12 @@ class App {
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.38, 0.45, 1.0); this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
     this.comic = new ComicPass(); this.composer.addPass(this.comic);
+    // The scene's depth, for the comic pass to push the background back. The scene is drawn into
+    // the composer's second target, and nothing after it writes depth there (see comic.js).
+    if (qs.get('depth') !== '0') {
+      const dt = new THREE.DepthTexture(4, 4); dt.type = THREE.UnsignedIntType; this.composer.renderTarget2.depthTexture = dt;
+      this.comic.uniforms.tDepth.value = dt; this.comic.uniforms.uDepthOn.value = 1;
+    }
 
     this.tracker.onJoin = (p) => this.onJoin(p); this.tracker.onLeave = (p) => this.onLeave(p);
     window.addEventListener('resize', () => this.resize()); this.resize();
@@ -182,7 +188,7 @@ class App {
     on = !!on && (this.tracker.mode === 'camera' || qs.has('ar')); if (this.ar === on) return; this.ar = on;
     if (this.tracker.mode === 'camera') { this.tracker.setFit(!on); this.tracker.maxSide = on ? 1280 : 720; }
     this.mirror.set(on); this.avatarRoot.visible = !on; this.env.hidden = on; this.rootEl.classList.toggle('ar', on);
-    this.bloom.strength = on ? 0.22 : 0.38; this.comic.uniforms.uInk.value = on ? 0.7 : 1;
+    this.bloom.strength = on ? 0.22 : 0.38; this.comic.uniforms.uInk.value = on ? 0.7 : 1; if (this.comic.uniforms.tDepth.value) this.comic.uniforms.uDepthOn.value = on ? 0 : 1;
     if (!on) this.ws = 1;
   }
   // Where the ground is, and how far to each side players can reach. Games size and place

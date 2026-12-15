@@ -351,7 +351,7 @@ export class Avatar {
     this.group.scale.set(sc * lx, sc * ly, sc);
     this.group.position.set(lx * j.hipC.x * (1 - sc) + j.hipC.x * (1 - lx), ly * (rig.floorY * (1 - sz) + sz * j.hipC.y * (1 - ps)) + rig.floorY * (1 - ly), 0);
     this.happy = Math.max(0, this.happy - dt * 0.9); this.wow = Math.max(0, this.wow - dt); this.grit = Math.max(0, this.grit - dt); this.bounce = Math.max(0, this.bounce - dt * 3); this.flash = Math.max(0, this.flash - dt * 6);
-    const inkW = 0.02 + 0.014 * S; this.ink.uniforms.uThick.value = inkW; this.inkThin.uniforms.uThick.value = inkW * 0.6;
+    const inkW = 0.026 + 0.02 * S; // a bold line round the whole hero, so they read against a busy world this.ink.uniforms.uThick.value = inkW; this.inkThin.uniforms.uThick.value = inkW * 0.6;
     for (const m of this.allMats) m.uniforms.uFlash.value = this.flash * 0.8;
     const squash = 1 + Math.sin(this.bounce * Math.PI) * 0.1;
     this.breath += dt * (1.7 + Math.min(2.5, rig.energy) * 1.4); const br = 1 + Math.sin(this.breath) * 0.02; // breathing, faster after a workout
