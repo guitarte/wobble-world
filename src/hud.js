@@ -32,6 +32,7 @@ export const ICONS = {
   pow: `<svg viewBox="0 0 120 120"><rect x="8" y="10" width="48" height="22" rx="5" fill="#ff5a78"/><rect x="64" y="10" width="48" height="22" rx="5" fill="#ffd84a"/><rect x="6" y="38" width="28" height="22" rx="5" fill="#22d3c5"/><rect x="86" y="38" width="28" height="22" rx="5" fill="#b18cff"/><path d="M60 36l6 13 14-3-8 12 9 11-15-1-6 14-6-14-15 1 9-11-8-12 14 3z" fill="#fff"/><circle cx="60" cy="100" r="13" fill="#fff"/></svg>`,
   topple: `<svg viewBox="0 0 120 120"><rect x="34" y="86" width="52" height="24" rx="5" fill="#22d3c5"/><rect x="26" y="60" width="48" height="24" rx="5" fill="#ffd84a" transform="rotate(-5 50 72)"/><rect x="44" y="34" width="46" height="24" rx="5" fill="#ff5a78" transform="rotate(7 67 46)"/><rect x="36" y="8" width="40" height="24" rx="5" fill="#fff" transform="rotate(-10 56 20)"/><path d="M102 30q8 9 0 19M16 38q-8 9 0 19" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/></svg>`,
   beat: `<svg viewBox="0 0 120 120"><circle cx="60" cy="62" r="44" fill="none" stroke="#fff" stroke-width="7" opacity=".5"/><circle cx="60" cy="62" r="30" fill="none" stroke="#fff" stroke-width="7"/><path d="M60 34l8 18 20 2-15 13 5 20-18-11-18 11 5-20-15-13 20-2z" fill="#ffd84a" stroke="#2a1a3a" stroke-width="4" stroke-linejoin="round"/><path d="M92 12v30a8 8 0 1 1-5-7V18l18-5v24a8 8 0 1 1-5-7V12z" fill="#fff"/></svg>`,
+  splat: `<svg viewBox="0 0 120 120"><path d="M60 14c8 0 9 14 16 16s16-10 22-4-6 16-2 22 18 4 18 12-14 8-16 14 8 18 0 22-14-8-20-4-6 20-14 20-8-16-14-18-18 8-22 0 8-14 4-20-18-6-18-14 16-6 18-12-8-16-2-22 16 6 22 2 0-20 8-20z" fill="#ff7a1a" stroke="#2a1a3a" stroke-width="5" stroke-linejoin="round"/><path d="M84 80l20 26" stroke="#fff" stroke-width="10" stroke-linecap="round"/><path d="M74 66l14 18-10 6-12-16z" fill="#fff"/><ellipse cx="48" cy="50" rx="10" ry="6" fill="#fff" opacity=".7" transform="rotate(-30 48 50)"/></svg>`,
   home: `<svg viewBox="0 0 120 120"><path d="M16 60l44-40 44 40" stroke="#fff" stroke-width="12" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 58v42h24V76h12v24h24V58" fill="#fff"/></svg>`,
 };
 
@@ -144,7 +145,8 @@ export class HUD {
     // nothing sits above a menu button, so a hand stretched higher than its top edge still counts
     // The quiet home button also wants one calm hand: two hands in the air, or a hand flying past, is somebody playing.
     const m = 0.15, on = (p, h, b) => {
-      if (b.quiet && (p.rig.hands[1 - h].y > p.j.chest.y || p.rig.handVel[h].length() > 2.5 * p.rig.S)) return false;
+      // the other hand has to hang down by the hips: a wing tilted up into the corner, or a dance pose, is not a press
+      if (b.quiet && (p.rig.hands[1 - h].y > p.j.hipC.y + 0.15 * p.rig.S || p.rig.handVel[h].length() > 2.5 * p.rig.S)) return false;
       const dy = p.rig.cursorY(h) - b.y; return Math.abs(cx(p, h) - b.x) < b.w / 2 + m && dy > -b.h / 2 - m && (dy < b.h / 2 + m || !b.quiet);
     };
     const pointed = new Set();

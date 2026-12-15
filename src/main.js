@@ -32,6 +32,7 @@ import { FreezeFrame } from './games/freeze.js';
 import { DotSays } from './games/dotsays.js';
 import { WobbleBowl } from './games/bowl.js';
 import { BeatBurst } from './games/beat.js';
+import { SplatParty } from './games/splat.js';
 import { Mirror } from './mirror.js';
 import { StageCam } from './stagecam.js';
 import { Party, TROPHY } from './party.js';
@@ -42,7 +43,7 @@ ICONS.party = TROPHY;
 // shows the players themselves, in their own room, with the game drawn on top.
 const PAGES = [
   { name: 'Action', games: [JellyJam, ShapeUp, CometKeeper, PaperChop, PowBlocks] },
-  { name: 'Sports and party', games: [BalloonBop, WingIt, LaserLeap, TurboTrot, WobbleBowl] },
+  { name: 'Sports and party', games: [SplatParty, BalloonBop, WingIt, LaserLeap, TurboTrot, WobbleBowl] },
   { name: 'Dance and brain', games: [BeatBurst, DanceClass, DanceBattle, FreezeFrame, DotSays, ToppleTower] },
   { name: 'Mirror mode', camera: true, opts: { ar: true }, games: [BeatBurst, BalloonBop, PaperChop, JellyJam, PowBlocks, ToppleTower, FreezeFrame] },
 ];
@@ -298,7 +299,7 @@ class App {
   }
 
   // ------------------------------------------------------------ menu
-  exitButton() { return { x: -7.2, y: 3.75, w: 1.1, h: 1.1, dwell: 1.6, cls: 'exit', quiet: true, html: ICONS.home, onSelect: () => this.toMenu() }; }
+  exitButton() { return { x: -7.2, y: 3.75, w: 1.1, h: 1.1, dwell: 2, cls: 'exit', quiet: true, html: ICONS.home, onSelect: () => this.toMenu() }; }
   enterMenu() {
     this.cleanupGame(); if (this.party) { this.party.hideBoard(); this.party = null; } this.phase = 'menu'; this.setAR(false); this.cam.baseTo = 0; this.cam.beat = 0.3;
     if (this.make) { const { slot } = this.make; this.make = null; this.heroes.wear(slot, null); this.dress(slot); } // a hero left half-made is dropped
