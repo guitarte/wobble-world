@@ -12,7 +12,7 @@ const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math
 export class Party {
   // groups: lists of games; the cup takes one from each in turn so every cup has a mix
   constructor(app, groups, rounds = 4, last = []) {
-    this.app = app; this.round = 0; this.pts = [0, 0, 0, 0]; this.joined = new Set(); this.history = [];
+    this.app = app; this.round = 0; this.pts = [0, 0, 0, 0]; this.joined = new Set(); this.history = []; this.album = [];
     const bags = groups.map(g => shuffle(g.filter(G => !last.includes(G.id)).concat(g.filter(G => last.includes(G.id)))));
     this.games = []; for (let i = 0; this.games.length < rounds; i++) { const G = bags[i % bags.length].shift(); if (G && !this.games.includes(G)) this.games.push(G); if (i > 40) break; }
     this.pool = groups.flat();
@@ -31,6 +31,24 @@ export class Party {
     }
     this.history.push({ G, got }); this.round++;
     return got;
+  }
+  // keep a small copy of each round's photos for the collage on the podium
+  keepPhotos(G, shots) {
+    shots.forEach((sh, s) => {
+      if (!sh) return; const c = document.createElement('canvas'); c.width = 150; c.height = 180;
+      c.getContext('2d').drawImage(sh.canvas, 0, 0, 150, 180); this.album.push({ slot: s, canvas: c, label: sh.label, game: G.title });
+    });
+  }
+  showAlbum() {
+    const el = $('photos'); el.innerHTML = '';
+    const pick = shuffle(this.album.slice()).slice(0, 8);
+    pick.forEach((a, i) => {
+      const side = i % 2 ? 1 : -1, k = i >> 1, col = k % 2, row = k >> 1;
+      const d = document.createElement('div'); d.className = 'photo small';
+      d.style.setProperty('--pc', PLAYER_CSS[a.slot]); d.style.setProperty('--x', side * (5.75 + col * 1.5)); d.style.setProperty('--y', -0.05 - row * 2.1 - col * 0.25); d.style.setProperty('--r', (side * (3 + ((i * 7) % 6)) * (col ? -1 : 1)) + 'deg'); d.style.animationDelay = (1.2 + i * 0.22) + 's';
+      d.appendChild(a.canvas); const cap = document.createElement('div'); cap.className = 'cap'; cap.innerHTML = `<b>${PLAYER_NAMES[a.slot]}</b><span>${a.game}</span>`; d.appendChild(cap); el.appendChild(d);
+    });
+    el.classList.add('on');
   }
   standings() { return [...this.joined].sort((a, b) => this.pts[b] - this.pts[a]); }
   placeOf(s) { return this.standings().filter(o => this.pts[o] > this.pts[s]).length; }
@@ -74,6 +92,7 @@ export class Party {
     </div>`;
     el.classList.add('on');
     if (rows.length > 1) for (const s of champ) this.addWin(s);
+    this.showAlbum();
     return champ;
   }
   // the house record for one player, and cups won per hero

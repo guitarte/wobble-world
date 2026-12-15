@@ -285,3 +285,6 @@ button.big:disabled { opacity: .6; cursor: wait; }
 .photo.win { box-shadow: 0 0 0 calc(var(--u) * 0.06) var(--sun), calc(var(--u) * 0.1) calc(var(--u) * 0.1) 0 var(--ink); }
 .photo.win::after { content: '★'; position: absolute; right: calc(var(--u) * -0.2); top: calc(var(--u) * -0.2); width: calc(var(--u) * 0.6); height: calc(var(--u) * 0.6); display: grid; place-items: center; background: var(--sun); color: var(--ink); font-size: calc(var(--u) * 0.36); clip-path: var(--burst); animation: wiggle .5s ease-in-out infinite alternate; }
 @keyframes snap { from { transform: translateY(-60%) scale(1.6) rotate(calc(var(--r) * -4)); opacity: 0; } }
+.photo.small { left: calc(50% + (var(--x) - 0.68) * var(--u)); top: calc(50% - (var(--y) + 0.8) * var(--u)); width: calc(var(--u) * 1.36); padding: calc(var(--u) * 0.05) calc(var(--u) * 0.05) 0; }
+.photo.small .cap b { font-size: calc(var(--u) * 0.22); } .photo.small .cap span { font-size: calc(var(--u) * 0.13); }
+.photo.small canvas { aspect-ratio: 150 / 180; }

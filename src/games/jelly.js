@@ -83,7 +83,8 @@ export class JellyJam {
     if (x === undefined) {
       const w = this.app.tracker.playHalf - 0.6; x = rnd(-w, w);
       if (players.length && Math.random() < 0.65) { const p = players[Math.floor(Math.random() * players.length)]; x = THREE.MathUtils.clamp(p.j.hipC.x + rnd(-3.2, 3.2) * k, -w, w); }
-      y = -5.6 - r;
+      // they pop up out of the sand in a puff, rather than sliding up through the floor
+      y = this.app.ground + r * 0.35; this.app.fx.dust({ x, y: this.app.ground, z: 0.1 }, k * 1.1, 0xbff5ee);
     }
     const sp = (type === 'gold' ? 2.9 : type === 'big' ? 1.1 : rnd(1.3, 2.1)) * (1 + this.elapsed / 120) * (0.5 + 0.5 * k);
     const it = { mesh, type, x, y, r, vy: sp, vx: small ? rnd(-2, 2) : 0, ph: rnd(0, 6), hp: type === 'big' ? 3 : 1, cool: 0, age: 0, dead: 0, hue: rnd(0, 1), squash: 0 };

@@ -437,7 +437,7 @@ class App {
   // ------------------------------------------------------------ game flow
   best(id) { try { return +localStorage.getItem('ww-best-' + id) || 0; } catch (e) { return 0; } }
   cleanupGame() {
-    this.game?.dispose?.(); this.game = null; this.root.clear(); this.fx.clear(); for (const a of this.avatars) if (a) a.size = 1;
+    this.game?.dispose?.(); this.game = null; this.root.clear(); this.root.visible = true; this.fx.clear(); for (const a of this.avatars) if (a) a.size = 1;
     this.paused = false; this.awayT = 0; this.rootEl.classList.remove('paused'); this.awardQ = []; this.resetFeel(); this.photos.reset();
     this.hud.hideTop(); this.hud.hideHowto(); this.hud.hideResults(); this.hud.clearButtons(); this.hud.hint('');
     $('menu-title').classList.remove('on'); $('pip').classList.remove('on'); this.party?.hideBoard();
@@ -490,9 +490,10 @@ class App {
     const best = this.best(G.id), isBest = top > best && top > 0;
     if (isBest) { try { localStorage.setItem('ww-best-' + G.id, top); } catch (e) { /* fine */ } }
     this.hud.hideTop(); this.hud.clearButtons(); this.hud.hint('');
+    this.clearStage();
     let note = custom.note;
     if (this.party) { // cup points for this round go under the scores
-      const got = this.party.record(G, slots, this.scores);
+      const got = this.party.record(G, slots, this.scores); this.party.keepPhotos(G, this.photos.shots);
       const cup = slots.map(s => `<b style="color:${PLAYER_CSS[s]}">${PLAYER_NAMES[s]}</b> +${got[s].p}`).join(' · ');
       note = `${ICONS.party}Cup points: ${cup || 'none'}`;
     }
@@ -506,6 +507,12 @@ class App {
     const here = slots.filter(s => this.tracker.players[s]);
     this.awardQ = this.giveAwards(here).map((w, i) => ({ ...w, at: 1.9 + i * 0.45 }));
     this.resetFeel();
+  }
+  // The scoreboard is about the players: whatever the game left lying about goes poof.
+  clearStage() {
+    const v = new THREE.Vector3(); let n = 0;
+    for (const o of this.root.children) { if (!o.visible || n >= 14) continue; o.getWorldPosition(v); if (Math.abs(v.x) > 9 || v.y > 6 || v.z < -12) continue; n++; this.fx.burst({ x: v.x, y: v.y, z: v.z + 0.3 }, { count: 7, colors: [0xffffff, 0xfff6dc], speed: 3, size: 0.3, gravity: -1 }); }
+    this.root.visible = false;
   }
   setPaused(on) {
     if (this.paused === on) return; this.paused = on; this.rootEl.classList.toggle('paused', on); this.awayT = 0;
