@@ -301,3 +301,6 @@ button.big:disabled { opacity: .6; cursor: wait; }
 /* catch-up help: a little tag on the score chip of a player who is getting it */
 .chip.boost::after { content: 'Boost'; position: absolute; left: 50%; bottom: -0.95em; transform: translateX(-50%) rotate(-3deg); font: 700 calc(var(--u) * 0.15)/1 Fredoka, sans-serif; text-transform: uppercase; letter-spacing: .04em; background: #7cf05a; color: var(--ink); border: calc(var(--u) * 0.025) solid var(--ink); padding: .15em .45em; animation: boost-in .3s steps(3); }
 @keyframes boost-in { from { transform: translateX(-50%) scale(0) rotate(-3deg); } }
+.btn .daily { position: absolute; left: 50%; top: 3%; transform: translateX(-50%) rotate(-4deg); white-space: nowrap; z-index: 2; font: 700 calc(var(--u) * 0.15)/1 Fredoka, sans-serif; text-transform: uppercase; background: #7cf05a; color: var(--ink); border: calc(var(--u) * 0.028) solid var(--ink); padding: .2em .5em; box-shadow: .08em .1em 0 var(--ink); animation: daily 1.2s ease-in-out infinite alternate; }
+.btn .daily.done { background: var(--paper); animation: none; }
+@keyframes daily { to { transform: translateX(-50%) rotate(-2deg) scale(1.1); } }

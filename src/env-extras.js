@@ -27,7 +27,7 @@ export const EXTRAS = {
   meadow(g) {
     // flowers
     const cols = [0xff6fa5, 0xffffff, 0xffd84a, 0xb18cff, 0xff9248];
-    const N = 260, petals = new THREE.InstancedMesh(sph, std(0xffffff, { roughness: 0.5 }), N), stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.03, 0.03, 1, 5), std(0x3fae5a), N);
+    const N = 260, petals = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 5), std(0xffffff, { roughness: 0.5 }), N), stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.03, 0.03, 1, 5), std(0x3fae5a), N);
     for (let i = 0; i < N; i++) {
       const side = i % 2 ? 1 : -1, x = side * rnd(1.5, 30), z = rnd(-34, 4), h = rnd(0.3, 0.7);
       dummy.position.set(x, h / 2, z); dummy.scale.set(1, h, 1); dummy.rotation.set(0, 0, 0); dummy.updateMatrix(); stems.setMatrixAt(i, dummy.matrix);

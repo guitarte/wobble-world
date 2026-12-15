@@ -12,7 +12,7 @@ import { MARKUP } from './markup.js';
 import { Tracker, Rig, PLAYER_COLORS, PLAYER_CSS, PLAYER_NAMES } from './tracking.js';
 import { SimSource, buildSkeleton } from './sim.js';
 import { Avatar } from './avatar.js';
-import { bestStars, totalStars, needFor, isUnlocked, nextUnlock, recordStars } from './rewards.js';
+import { bestStars, totalStars, needFor, isUnlocked, nextUnlock, recordStars, dailyId, dailyDone, recordDaily } from './rewards.js';
 import { HeroBook, portrait, makeHero, choicesOf, PALETTE, CUTS, EXTRAS, NAMES, HAIR_STYLES, EMBLEMS } from './heroes.js';
 import { FX } from './fx.js';
 import { AudioEngine } from './audio.js';
@@ -320,7 +320,7 @@ class App {
     const cards = pg.games.map((G, i) => {
       const best = this.best(G.id);
       const gap = n > 6 ? 2.2 : n > 5 ? 2.58 : 3.08; // seven cards (the mirror page) are narrower still
-      return { x: (i - (n - 1) / 2) * gap, y: 2.5, w: gap - (n > 6 ? 0.12 : n > 5 ? 0.14 : 0.24), h: 2.3, cls: n > 6 ? 'slim tiny' : n > 5 ? 'slim' : '', colors: G.colors, html: `${ICONS[G.icon]}<h3>${G.title}</h3><p>${G.blurb}</p>${best ? `<span class="bestv">Best ${best.toLocaleString()}</span>` : ''}${starRow(bestStars(G.id))}`, onSelect: () => (G.dance ? this.enterGenre(G) : this.startGame(G, pg.opts)) };
+      return { x: (i - (n - 1) / 2) * gap, y: 2.5, w: gap - (n > 6 ? 0.12 : n > 5 ? 0.14 : 0.24), h: 2.3, cls: n > 6 ? 'slim tiny' : n > 5 ? 'slim' : '', colors: G.colors, html: `${ICONS[G.icon]}<h3>${G.title}</h3><p>${G.blurb}</p>${best ? `<span class="bestv">Best ${best.toLocaleString()}</span>` : ''}${starRow(bestStars(G.id))}${G.id === dailyId(GAMES.map(g => g.id)) ? `<span class="daily ${dailyDone() ? 'done' : ''}">${dailyDone() ? 'Daily ✓' : 'Daily pick'}</span>` : ''}`, onSelect: () => (G.dance ? this.enterGenre(G) : this.startGame(G, pg.opts)) };
     });
     if (pg.camera) for (const c of cards) c.html += `<span class="cam">${ICONS.mirror}</span>`;
     cards.push(this.sideButton(-6.85, `${ICONS.hero}<h3>Heroes</h3>`, ['#ff8a3d', '#d6306f'], () => this.enterHeroes()));
@@ -509,9 +509,10 @@ class App {
     this.hud.hideTop(); this.hud.clearButtons(); this.hud.hint('');
     this.clearStage();
     let note = custom.note;
-    const jar = recordStars(G.id, stars);
+    const before = totalStars(), daily = recordDaily(G.id, GAMES.map(g => g.id), stars), jar = recordStars(G.id, stars, before);
+    if (daily) { const id = this.resultsId = (this.resultsId || 0) + 1; setTimeout(() => { if (this.phase === 'results' && this.resultsId === id) { this.hud.banner('Daily pick done!', '#7cf05a', 1.8, 'Bonus star in the jar', 'low'); this.audio.star(2); } }, 2700); }
     if (!note && jar.gained > 0) { const nx = nextUnlock(); note = `<span class="jar">★ +${jar.gained}</span> Star jar ${jar.after}${nx ? ` · ${nx.name} at ${nx.need}` : ' · everything unlocked!'}`; }
-    if (jar.opened.length) { const u = jar.opened[jar.opened.length - 1], id = this.resultsId = (this.resultsId || 0) + 1; setTimeout(() => { if (this.phase !== 'results' || this.resultsId !== id) return; this.hud.banner(`${u.name} unlocked!`, '#ffd23f', 2.4, 'Find it in Make your hero', 'low'); this.audio.fanfare(); this.fx.confetti({ x: 0, y: 2 }, 90); this.cam.punch(0.2); }, 3400); }
+    if (jar.opened.length) { const u = jar.opened[jar.opened.length - 1], id = daily ? this.resultsId : (this.resultsId = (this.resultsId || 0) + 1); setTimeout(() => { if (this.phase !== 'results' || this.resultsId !== id) return; this.hud.banner(`${u.name} unlocked!`, '#ffd23f', 2.4, 'Find it in Make your hero', 'low'); this.audio.fanfare(); this.fx.confetti({ x: 0, y: 2 }, 90); this.cam.punch(0.2); }, daily ? 4800 : 3400); }
     if (this.party) { // cup points for this round go under the scores
       const got = this.party.record(G, slots, this.scores); this.party.keepPhotos(G, this.photos.shots);
       const cup = slots.map(s => `<b style="color:${PLAYER_CSS[s]}">${PLAYER_NAMES[s]}</b> +${got[s].p}`).join(' · ');
