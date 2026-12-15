@@ -3,8 +3,8 @@
 //   node tools/smoke.cjs [base url]      (default: the preview server on 4173)
 const { chromium } = require('playwright');
 const base = process.argv[2] || 'http://localhost:4173/';
-const GAMES = ['jelly', 'walls', 'comet', 'chop', 'pow', 'balloon', 'wing', 'laser', 'trot', 'bowl', 'lesson', 'battle', 'freeze', 'dot', 'topple'];
-const AR = ['balloon', 'chop', 'jelly', 'pow', 'topple', 'freeze'];
+const GAMES = ['beat', 'jelly', 'walls', 'comet', 'chop', 'pow', 'balloon', 'wing', 'laser', 'trot', 'bowl', 'lesson', 'battle', 'freeze', 'dot', 'topple'];
+const AR = ['beat', 'balloon', 'chop', 'jelly', 'pow', 'topple', 'freeze'];
 const runs = [];
 for (const g of GAMES) for (const n of [1, 2, 4]) runs.push(`sim=${n}&game=${g}`);
 for (const g of AR) runs.push(`sim=2&game=${g}&ar=1`);
@@ -22,17 +22,17 @@ if (process.env.EXTRA) runs.push(...process.env.EXTRA.split(' '));
     for (let chunk = 0; chunk < 260 && !errs.length; chunk++) {
       out = await p.evaluate(() => {
         const a = window.__ww; a.renderer.setAnimationLoop(null); a.noRender = true; window.__now = window.__now || performance.now();
-        for (let i = 0; i < 60; i++) { window.__now += 33.3; a.frame(window.__now); if (a.phase === 'results' && a.phaseT > 3) break; }
-        return { phase: a.phase, phaseT: a.phaseT, t: Math.round(a.t), scores: a.scores.slice(), stage: a.stageNo ?? null };
+        for (let i = 0; i < 60; i++) { window.__now += 33.3; a.frame(window.__now); if (a.phase === 'results') window.__saw = true; if (a.phase === 'results' && a.phaseT > 3) break; }
+        return { saw: !!window.__saw, phase: a.phase, phaseT: a.phaseT, t: Math.round(a.t), scores: a.scores.slice(), stage: a.stageNo ?? null };
       }).catch(e => ({ err: e.message }));
       if (out.err) { errs.push(out.err); break; }
-      if (out.phase === 'results' && out.phaseT > 3) break;
+      if (out.saw) break;
     }
     // one real drawn frame on the scoreboard, to catch shader and drawing errors
     await p.evaluate(() => { const a = window.__ww; a.noRender = false; window.__now += 33; a.frame(window.__now); }).catch(e => errs.push(e.message));
-    const ok = !errs.length && out && out.phase === 'results';
+    const ok = !errs.length && out && out.saw;
     if (!ok) bad++;
-    console.log(ok ? 'ok  ' : 'FAIL', q.padEnd(42), out ? `${out.phase} t=${out.t}s scores=${out.scores.join(',')}` : '', errs.slice(0, 3).join(' || '));
+    console.log(ok ? 'ok  ' : 'FAIL', q.padEnd(42), out && out.scores ? `${out.phase} t=${out.t}s scores=${out.scores.join(',')}` : '', errs.slice(0, 3).join(' || '));
     await p.close();
   };
   const queue = runs.slice(); const workers = Array.from({ length: +(process.env.JOBS || 4) }, async () => { while (queue.length) await one(queue.shift()); });

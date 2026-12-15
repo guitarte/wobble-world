@@ -31,6 +31,7 @@ import { ToppleTower } from './games/topple.js';
 import { FreezeFrame } from './games/freeze.js';
 import { DotSays } from './games/dotsays.js';
 import { WobbleBowl } from './games/bowl.js';
+import { BeatBurst } from './games/beat.js';
 import { Mirror } from './mirror.js';
 import { StageCam } from './stagecam.js';
 import { Party, TROPHY } from './party.js';
@@ -41,8 +42,8 @@ ICONS.party = TROPHY;
 const PAGES = [
   { name: 'Action', games: [JellyJam, ShapeUp, CometKeeper, PaperChop, PowBlocks] },
   { name: 'Sports and party', games: [BalloonBop, WingIt, LaserLeap, TurboTrot, WobbleBowl] },
-  { name: 'Dance and brain', games: [DanceClass, DanceBattle, FreezeFrame, DotSays, ToppleTower] },
-  { name: 'Mirror mode', camera: true, opts: { ar: true }, games: [BalloonBop, PaperChop, JellyJam, PowBlocks, ToppleTower, FreezeFrame] },
+  { name: 'Dance and brain', games: [BeatBurst, DanceClass, DanceBattle, FreezeFrame, DotSays, ToppleTower] },
+  { name: 'Mirror mode', camera: true, opts: { ar: true }, games: [BeatBurst, BalloonBop, PaperChop, JellyJam, PowBlocks, ToppleTower, FreezeFrame] },
 ];
 const GAMES = [...new Set(PAGES.flatMap(p => p.games))];
 // The hero creator, one choice at a time.
@@ -181,7 +182,7 @@ class App {
     try { navigator.wakeLock?.request('screen').catch(() => {}); } catch (e) { /* optional */ }
     const g = qs.get('game'); const G = g && GAMES.find(x => x.id === g);
     this.page = (+qs.get('page') || 1) - 1;
-    if (qs.has('party')) { this.enterMenu(); this.startParty(); } else if (G) this.startGame(G, { genre: qs.get('genre') || 'pop', lesson: qs.has('lesson') ? +qs.get('lesson') - 1 : undefined, ar: qs.has('ar') }); else this.enterMenu();
+    if (qs.has('party')) { this.enterMenu(); this.startParty(); } else if (G) this.startGame(G, { genre: qs.get('genre') || (G.dance ? 'pop' : undefined), lesson: qs.has('lesson') ? +qs.get('lesson') - 1 : undefined, ar: qs.has('ar') }); else this.enterMenu();
   }
   // Mirror mode on or off. In it, bodies stay where the camera sees them and the heroes step aside.
   setAR(on) {
@@ -410,7 +411,7 @@ class App {
   startParty() {
     if (this.busy) return; this.busy = true;
     const last = this.party?.games?.map(G => G.id) || [];
-    this.party = new Party(this, [PAGES[0].games, PAGES[1].games, [DanceBattle, FreezeFrame, DotSays, ToppleTower]], +qs.get('rounds') || 4, last);
+    this.party = new Party(this, [PAGES[0].games, PAGES[1].games, [BeatBurst, DanceBattle, FreezeFrame, DotSays, ToppleTower]], +qs.get('rounds') || 4, last);
     this.hud.wipe('#ffd23f', () => this.enterCup()).then(() => { this.busy = false; });
   }
   enterCup() {
