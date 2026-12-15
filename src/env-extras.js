@@ -184,4 +184,62 @@ export const EXTRAS = {
       sign.material.color.copy(env.accent); sign2.material.color.copy(white); sign.rotation.z += dt * 0.3; sign2.rotation.z -= dt * 0.4; sign.scale.setScalar(1 + pulse * 0.08);
     };
   },
+
+  toybox(g) {
+    // the playroom gets its walls: striped wallpaper, a window, shelves of toys, kids' drawings and a clock
+    const Z = -50, wall = new THREE.Mesh(new THREE.PlaneGeometry(200, 60), new THREE.ShaderMaterial({ fog: false,
+      vertexShader: 'varying vec2 vU; void main(){ vU = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `varying vec2 vU; void main(){ float s = step(0.5, fract(vU.x / 3.2)); vec3 a = vec3(1.0, 0.83, 0.88), b = vec3(1.0, 0.89, 0.92);
+        vec2 q = vec2(vU.x / 3.2, vU.y / 3.2 + 0.5 * floor(vU.x / 3.2)); vec2 f = fract(q) - 0.5; float dot = 1.0 - smoothstep(0.1, 0.13, length(f));
+        vec3 c = mix(a, b, s); c = mix(c, vec3(1.0, 0.97, 0.75), dot * s); float h = clamp((vU.y + 30.0) / 60.0, 0.0, 1.0); c *= 0.9 + 0.1 * h; gl_FragColor = vec4(c, 1.0); }` }));
+    wall.position.set(0, 30, Z); g.add(wall);
+    const skirt = new THREE.Mesh(new THREE.BoxGeometry(200, 2.2, 0.6), std(0xfff1c9)); skirt.position.set(0, 1.1, Z + 0.4); g.add(skirt);
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(200, 0.7, 0.5), std(0xff8fb8)); rail.position.set(0, 13, Z + 0.3); g.add(rail);
+    // window with a painted sky and two clouds
+    const win = new THREE.Group(); win.position.set(-24, 22, Z + 0.3); g.add(win);
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(16, 12), basic(0x8fd8ff, { fog: false })); win.add(pane);
+    for (const [x, y, sc] of [[-3, 2, 1.4], [3.5, -1.5, 1]]) for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(sph, basic(0xffffff, { fog: false })); c.scale.set(1.6 * sc, 1.1 * sc, 0.2); c.position.set(x + (k - 1) * 1.5 * sc, y + (k === 1 ? 0.6 : 0) * sc, 0.1); win.add(c); }
+    const fr = std(0xffffff); for (const [w, h, x, y] of [[17.4, 0.9, 0, 6.2], [17.4, 0.9, 0, -6.2], [0.9, 13.3, -8.3, 0], [0.9, 13.3, 8.3, 0], [0.5, 12, 0, 0], [16, 0.5, 0, 0]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.6), fr); b.position.set(x, y, 0.3); win.add(b); }
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(19, 0.8, 2.2), std(0xfff1c9)); sill.position.set(0, -7, 1); win.add(sill);
+    // shelf of toys
+    const shelf = new THREE.Group(); shelf.position.set(22, 17, Z + 1.2); g.add(shelf);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(20, 0.7, 2.6), std(0x9d6bff)); shelf.add(board);
+    const tc = [0xff5a78, 0xffc531, 0x22d3c5, 0x4fd8ff, 0xff9248];
+    for (let i = 0; i < 6; i++) {
+      const x = -8 + i * 3.2, c = tc[i % 5];
+      if (i % 3 === 0) { const b = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2, 2.2), std(c)); b.position.set(x, 1.45, 0); b.rotation.y = 0.4; shelf.add(b); }
+      else if (i % 3 === 1) { const b = new THREE.Mesh(sph, std(c)); b.scale.setScalar(1.2); b.position.set(x, 1.55, 0); shelf.add(b); }
+      else { for (let k = 0; k < 3; k++) { const r = new THREE.Mesh(new THREE.CylinderGeometry(1 - k * 0.22, 1 - k * 0.22, 0.6, 18), std(tc[(i + k) % 5])); r.position.set(x, 0.65 + k * 0.6, 0); shelf.add(r); } }
+    }
+    // pinned-up drawings, made on the spot
+    const drawing = (seed) => {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 200; const x = c.getContext('2d'); x.fillStyle = '#fffdf4'; x.fillRect(0, 0, 256, 200); x.lineWidth = 7; x.lineCap = 'round'; x.lineJoin = 'round';
+      const r = (a, b) => a + ((Math.sin(seed * 91.7 + a * 13.1 + b) + 1) / 2) * (b - a);
+      x.strokeStyle = '#ffb21a'; x.beginPath(); x.arc(200, 48, 24, 0, 7); x.stroke(); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28; x.beginPath(); x.moveTo(200 + Math.cos(a) * 32, 48 + Math.sin(a) * 32); x.lineTo(200 + Math.cos(a) * 44, 48 + Math.sin(a) * 44); x.stroke(); }
+      x.strokeStyle = '#2bb84a'; x.beginPath(); x.moveTo(0, 178); for (let i = 0; i <= 8; i++) x.lineTo(i * 32, 172 + Math.sin(i * 1.7 + seed) * 6); x.stroke();
+      const cols = ['#ff4d6d', '#4d8dff', '#9a5bff', '#19c9c0'];
+      for (let k = 0; k < 2; k++) { const px = 50 + k * 80 + r(0, 10), py = 120; x.strokeStyle = cols[(seed + k) % 4]; x.beginPath(); x.arc(px, py - 40, 16, 0, 7); x.moveTo(px, py - 24); x.lineTo(px, py + 18); x.moveTo(px - 26, py - 20 + k * 30); x.lineTo(px, py - 8); x.lineTo(px + 26, py - 34); x.moveTo(px - 16, py + 48); x.lineTo(px, py + 18); x.lineTo(px + 16, py + 48); x.stroke(); }
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+    };
+    [[-6, 22, -0.08, 0], [5, 23.5, 0.06, 1], [40, 22, -0.04, 2], [-42, 20, 0.07, 3]].forEach(([x, y, r, k]) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(7, 5.5), new THREE.MeshBasicMaterial({ map: drawing(k + 1), fog: false })); m.position.set(x, y, Z + 0.2); m.rotation.z = r; g.add(m);
+      const pin = new THREE.Mesh(sph, std(tc[k])); pin.scale.setScalar(0.35); pin.position.set(x, y + 2.5, Z + 0.5); g.add(pin);
+    });
+    // a clock whose hands actually go round
+    const clock = new THREE.Group(); clock.position.set(0, 32, Z + 0.4); g.add(clock);
+    const face = new THREE.Mesh(new THREE.CircleGeometry(4, 40), std(0xffffff)); clock.add(face);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(4.1, 0.5, 10, 40), std(0x22d3c5)); clock.add(rim);
+    for (let i = 0; i < 12; i++) { const d = new THREE.Mesh(sph, basic(0x3a2148)); const a = i / 12 * 6.28; d.scale.setScalar(i % 3 ? 0.16 : 0.3); d.position.set(Math.sin(a) * 3.2, Math.cos(a) * 3.2, 0.1); clock.add(d); }
+    const hand = (len, w, c) => { const h = new THREE.Group(), b = new THREE.Mesh(new THREE.BoxGeometry(w, len, 0.15), basic(c)); b.position.y = len / 2 - 0.3; h.add(b); h.position.z = 0.2; clock.add(h); return h; };
+    const hr = hand(2.2, 0.45, 0x3a2148), mn = hand(3.1, 0.3, 0xff5a78); hr.name = mn.name = 'clock-hands';
+    // giant crayons leaning on the wall
+    const crayons = [];
+    [0xff5a78, 0x4fd8ff, 0xffc531, 0x6fd934].forEach((c, k) => {
+      const C = new THREE.Group(), body = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 11, 6), std(c)); C.add(body);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.9, 2.2, 6), std(c)); tip.position.y = 6.6; C.add(tip);
+      const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.93, 0.93, 6, 6), std(0xfff1c9)); C.add(wrap);
+      C.position.set(-38 + k * 2.4 + (k > 1 ? 70 : 0), 5.5, Z + 3.2); C.rotation.z = (k > 1 ? -1 : 1) * (0.12 + k * 0.04); g.add(C); crayons.push(C);
+    });
+    return (dt, t) => { mn.rotation.z = -t * 0.5; hr.rotation.z = -t * 0.04; };
+  },
 };
