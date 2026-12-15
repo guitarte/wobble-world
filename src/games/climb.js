@@ -56,7 +56,7 @@ function makeDrop() {
 
 export class CloudClimb {
   static id = 'climb'; static title = 'Cloud Climb'; static blurb = 'Reach, grab and pull your way up'; static icon = 'climb';
-  static colors = ['#4fb8ff', '#6a3bd6']; static theme = 'clouds'; static music = 'sky'; static stars = [1400, 2700, 4000];
+  static colors = ['#4fb8ff', '#6a3bd6']; static theme = 'clouds'; static music = 'climb'; static stars = [1400, 2700, 4000];
   static howto = ['Reach up and grab the glowing hold', 'Pull it down to climb, then grab the next one', 'Gold holds give extra points', 'Lean away from the rain clouds\' splashes'];
 
   constructor(app) {
