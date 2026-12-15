@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { toonMat, sceneToon } from '../toon.js';
 import { rnd, clamp, GEO, INKS, INK_THIN, whiteM, flat, inked, addFace } from './kit.js';
 
+const MATS = new Map(); // one material per colour, shared by everything this game spawns
+const tm = (c, o = {}) => { const k = c + JSON.stringify(o); if (!MATS.has(k)) MATS.set(k, toonMat(c, o)); return MATS.get(k); };
 const WALL_H = 18, WALL_MID = 3, TILE = 6, SUMMIT = 25;
 const HOLD_COLS = [0xff5a78, 0x22d3c5, 0xffc531, 0x9d6bff, 0xff9248, 0x6fd934];
 
@@ -34,21 +36,21 @@ function wallTex() {
 
 function makeHold(gold) {
   const g = new THREE.Group(), color = gold ? 0xffd23f : HOLD_COLS[Math.floor(Math.random() * HOLD_COLS.length)];
-  const m = toonMat(color, { rim: 0xffffff, rimAmt: 0.8 });
+  const m = tm(color, { rim: 0xffffff, rimAmt: 0.8 });
   const body = inked(GEO.sph, m, INKS); body.scale.set(0.42, 0.3, 0.26); g.add(body);
   const shine = new THREE.Mesh(GEO.disc, whiteM); shine.scale.set(0.12, 0.06, 1); shine.position.set(-0.12, 0.13, 0.27); g.add(shine);
-  if (gold) { const st = inked(GEO.star, toonMat(0xffffff), INK_THIN); st.scale.setScalar(0.18); st.position.set(0, 0, 0.27); g.add(st); }
+  if (gold) { const st = inked(GEO.star, tm(0xffffff), INK_THIN); st.scale.setScalar(0.18); st.position.set(0, 0, 0.27); g.add(st); }
   const halo = new THREE.Mesh(GEO.ring, flat(gold ? 0xffd23f : 0xffffff, { transparent: true, opacity: 0.9, depthWrite: false })); halo.scale.setScalar(0.62); halo.position.z = -0.05; g.add(halo);
   g.userData = { halo, color }; return g;
 }
 
 function makeRainCloud() {
-  const g = new THREE.Group(), m = toonMat(0xb9c4e8, { rim: 0xffffff, rimAmt: 0.7 });
+  const g = new THREE.Group(), m = tm(0xb9c4e8, { rim: 0xffffff, rimAmt: 0.7 });
   for (const [x, y, s] of [[-0.45, 0, 0.42], [0, 0.15, 0.55], [0.45, 0, 0.42]]) { const b = inked(GEO.sph, m, INKS); b.scale.set(s, s * 0.85, s * 0.7); b.position.set(x, y, 0); g.add(b); }
   addFace(g, 0.4, 0.05, 0.7, 'sleepy'); return g;
 }
 function makeDrop() {
-  const g = new THREE.Group(), m = toonMat(0x4fb8ff, { rim: 0xffffff, rimAmt: 0.9 });
+  const g = new THREE.Group(), m = tm(0x4fb8ff, { rim: 0xffffff, rimAmt: 0.9 });
   const b = inked(GEO.sph, m, INK_THIN); b.scale.set(0.22, 0.26, 0.22); g.add(b);
   const tip = inked(GEO.cone, m, INK_THIN); tip.scale.set(0.16, 0.26, 0.16); tip.position.y = 0.12; g.add(tip);
   return g;

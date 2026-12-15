@@ -15,12 +15,14 @@ const TRACKS = ['pop', 'kpop', 'hiphop', 'funk', 'arcade'];
 const WORDS = { perfect: ['PERFECT!', 'NAILED IT!', 'BOOM!'], great: ['GREAT!', 'NICE!'], ok: ['OK!', 'GOOD'] };
 const BAR = new THREE.BoxGeometry(1, 0.22, 0.22);
 
+const STAR_M = new Map(); // a star's materials never change, so each colour's are shared by every star
+const starMats = (color) => { if (!STAR_M.has(color)) STAR_M.set(color, { m: toonMat(color, { rim: 0xffffff, rimAmt: 0.9 }), glow: glowM(color, 0.35), gold: glowM(GOLD, 0.8) }); return STAR_M.get(color); };
 function makeStar(color, gold) {
-  const g = new THREE.Group(), m = toonMat(color, { rim: 0xffffff, rimAmt: 0.9 });
+  const M = starMats(color), g = new THREE.Group(), m = M.m;
   const s = inked(GEO.star, m, INKS); s.scale.set(0.8, 0.8, 1); g.add(s);
   const c = new THREE.Mesh(GEO.disc, whiteM); c.scale.setScalar(0.16); c.position.z = 0.17; g.add(c);
-  if (gold) { const h = new THREE.Mesh(GEO.ring, glowM(GOLD, 0.8)); h.scale.setScalar(0.95); g.add(h); }
-  const glow = new THREE.Mesh(GEO.disc, glowM(color, 0.35)); glow.scale.setScalar(0.85); glow.position.z = -0.1; g.add(glow);
+  if (gold) { const h = new THREE.Mesh(GEO.ring, M.gold); h.scale.setScalar(0.95); g.add(h); }
+  const glow = new THREE.Mesh(GEO.disc, M.glow); glow.scale.setScalar(0.85); glow.position.z = -0.1; g.add(glow);
   g.userData = { m, glow }; return g;
 }
 function makePad(color) {

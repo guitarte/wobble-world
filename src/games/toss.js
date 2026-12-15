@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { toonMat, sceneToon } from '../toon.js';
 import { rnd, pick, clamp, GEO, INKS, INK_THIN, whiteM, flat, inked, addFace } from './kit.js';
 
+const MATS = new Map(); // one material per colour, shared by everything this game spawns
+const tm = (c, o = {}) => { const k = c + JSON.stringify(o); if (!MATS.has(k)) MATS.set(k, toonMat(c, o)); return MATS.get(k); };
 const ROWS = [{ z: -7, y: 1.0, speed: 1.6, pts: 50 }, { z: -11, y: 2.8, speed: -2.2, pts: 100 }];
 const G_ACC = 11, FLIGHT_VZ = -15;
 
@@ -13,21 +15,21 @@ function makeCritter(type) {
   const g = new THREE.Group(), stick = inked(GEO.box, sceneToon(0x8a5a3a), INK_THIN); stick.scale.set(0.12, 1.4, 0.08); stick.position.y = -0.9; g.add(stick);
   const card = new THREE.Group(); g.add(card);
   if (type === 'duck') {
-    const m = toonMat(pick([0xffd23f, 0xffffff, 0x7cf05a]), { rim: 0xffffff, rimAmt: 0.6 });
+    const m = tm(pick([0xffd23f, 0xffffff, 0x7cf05a]), { rim: 0xffffff, rimAmt: 0.6 });
     const body = inked(GEO.sph, m, INKS); body.scale.set(0.7, 0.42, 0.14); card.add(body);
     const head = inked(GEO.sph, m, INKS); head.scale.set(0.3, 0.3, 0.14); head.position.set(0.42, 0.42, 0); card.add(head);
-    const beak = inked(GEO.cone, toonMat(0xff8a3d), INK_THIN); beak.scale.set(0.11, 0.24, 0.06); beak.rotation.z = -Math.PI / 2; beak.position.set(0.7, 0.4, 0); card.add(beak);
+    const beak = inked(GEO.cone, tm(0xff8a3d), INK_THIN); beak.scale.set(0.11, 0.24, 0.06); beak.rotation.z = -Math.PI / 2; beak.position.set(0.7, 0.4, 0); card.add(beak);
     const eye = new THREE.Mesh(GEO.disc, flat(0x1d1238)); eye.scale.setScalar(0.06); eye.position.set(0.48, 0.5, 0.15); card.add(eye);
   } else if (type === 'can') {
-    const m = toonMat(pick([0xff5a78, 0x22d3c5, 0x9d6bff]), { rim: 0xffffff, rimAmt: 0.6 });
+    const m = tm(pick([0xff5a78, 0x22d3c5, 0x9d6bff]), { rim: 0xffffff, rimAmt: 0.6 });
     const can = inked(GEO.cyl, m, INKS); can.scale.set(0.34, 0.7, 0.34); card.add(can);
     const band = new THREE.Mesh(GEO.cyl, whiteM); band.scale.set(0.35, 0.18, 0.35); card.add(band);
     addFace(card, 0.36, 0.12, 0.5, 'wow');
   } else if (type === 'gold') {
-    const st = inked(GEO.star, toonMat(0xffd23f, { rim: 0xffffff, rimAmt: 0.9 }), INKS); st.scale.set(0.62, 0.62, 0.5); card.add(st);
+    const st = inked(GEO.star, tm(0xffd23f, { rim: 0xffffff, rimAmt: 0.9 }), INKS); st.scale.set(0.62, 0.62, 0.5); card.add(st);
     addFace(card, 0.14, -0.02, 0.6, 'happy');
   } else { // the grumpy cloud: do not hit it
-    const m = toonMat(0x6a6f94, { rim: 0xc9d0ff, rimAmt: 0.6 });
+    const m = tm(0x6a6f94, { rim: 0xc9d0ff, rimAmt: 0.6 });
     for (const [x, y, s] of [[-0.35, 0, 0.36], [0, 0.12, 0.46], [0.35, 0, 0.36]]) { const b = inked(GEO.sph, m, INKS); b.scale.set(s, s * 0.85, 0.2); b.position.set(x, y, 0); card.add(b); }
     addFace(card, 0.22, 0.02, 0.7, 'angry');
   }
@@ -35,7 +37,7 @@ function makeCritter(type) {
 }
 
 function makeBalloon(color) {
-  const g = new THREE.Group(), m = toonMat(color, { rim: 0xffffff, rimAmt: 0.9 });
+  const g = new THREE.Group(), m = tm(color, { rim: 0xffffff, rimAmt: 0.9 });
   const b = inked(GEO.sph, m, INK_THIN); b.scale.set(0.26, 0.3, 0.26); g.add(b);
   const knot = new THREE.Mesh(GEO.cone, m); knot.scale.set(0.07, 0.1, 0.07); knot.position.y = -0.36; knot.rotation.x = Math.PI; g.add(knot);
   const shine = new THREE.Mesh(GEO.disc, whiteM); shine.scale.set(0.05, 0.09, 1); shine.position.set(-0.1, 0.12, 0.27); g.add(shine);
