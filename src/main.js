@@ -37,6 +37,7 @@ import { Mirror } from './mirror.js';
 import { StageCam } from './stagecam.js';
 import { Party, TROPHY } from './party.js';
 import { Photos } from './photos.js';
+import { Demo, DEMOS } from './demo.js';
 ICONS.party = TROPHY;
 
 // The game library, a page of five at a time. The mirror page needs a real camera: it
@@ -438,6 +439,7 @@ class App {
   // ------------------------------------------------------------ game flow
   best(id) { try { return +localStorage.getItem('ww-best-' + id) || 0; } catch (e) { return 0; } }
   cleanupGame() {
+    if (this.coachDemo) { this.coachDemo.coach.avatar.dispose(); this.coachDemo = null; }
     this.game?.dispose?.(); this.game = null; this.root.clear(); this.root.visible = true; this.fx.clear(); for (const a of this.avatars) if (a) a.size = 1;
     this.paused = false; this.awayT = 0; this.rootEl.classList.remove('paused'); this.awardQ = []; this.resetFeel(); this.photos.reset();
     this.hud.hideTop(); this.hud.hideHowto(); this.hud.hideResults(); this.hud.clearButtons(); this.hud.hint('');
@@ -453,6 +455,9 @@ class App {
       this.game = new G(this, opts);
       this.hud.showTop(G.title); for (const p of this.players) this.hud.setScore(p.slot, 0);
       this.hud.howto(G, this.game.label || genre?.name || (this.ar ? 'Mirror mode' : '')); this.hud.setButtons([this.exitButton()]);
+      // Coach Dot acts the moves out beside the card (?coach=0 leaves the card alone)
+      const showMe = DEMOS[G.id] && !G.dance && qs.get('coach') !== '0'; this.hud.howEl.classList.toggle('demo', !!showMe);
+      if (showMe) this.coachDemo = new Demo(this, G.id, new THREE.Color(G.colors[0]).getHex());
       this.phase = 'intro'; this.phaseT = qs.has('fast') ? 0.3 : 4.2;
     }).then(() => { this.busy = false; });
   }
@@ -549,14 +554,14 @@ class App {
     if (this.tracker.mode === 'camera' && ar !== this.pipAr) { this.pipAr = ar; const w = ar >= 1 ? 2.3 : Math.max(1.25, 2.3 * ar); $('pip').style.setProperty('--pw', w); $('pip').style.setProperty('--ph', w / ar); }
     if (this.phase === 'menu' || this.phase === 'genre') this.hud.hint(players.length ? this.tracker.advice() : (this.sim ? '' : 'Step in front of the camera to join'));
     else if (this.phase === 'intro') {
-      this.phaseT -= dt; this.game.idle?.(dt, t);
+      this.phaseT -= dt; this.game.idle?.(dt, t); this.coachDemo?.update(dt, t);
       if (this.phaseT <= 0) { this.hud.hideHowto(); this.phase = 'count'; this.phaseT = 0; this.countN = 4; }
     } else if (this.phase === 'count') {
-      this.phaseT -= dt; this.game.idle?.(dt, t);
+      this.phaseT -= dt; this.game.idle?.(dt, t); this.coachDemo?.update(dt, t);
       if (this.phaseT <= 0) {
         this.countN--; this.phaseT = qs.has('fast') ? 0.1 : 0.8;
         if (this.countN > 0) { this.hud.count(this.countN); this.audio.count(); this.cam.punch(0.07); }
-        else { this.hud.count('GO!'); this.audio.go(); this.cam.punch(0.2); this.phase = 'play'; this.game.start(); }
+        else { this.hud.count('GO!'); this.audio.go(); this.cam.punch(0.2); this.phase = 'play'; if (this.coachDemo) { this.coachDemo.dispose(); this.coachDemo = null; this.audio.whoosh(false); } this.game.start(); }
       }
     } else if (this.phase === 'play') {
       // nobody in front of a real camera: hold the round until someone steps back in
