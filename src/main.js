@@ -437,7 +437,7 @@ class App {
       { x: 6.35, y: 2.55, w: 2.5, h: 1.9, cls: 'side', colors: ['#2fe0a0', '#12a877'], html: `${ICONS.more}<h3>Let's go!</h3>`, onSelect: () => this.cupGo() },
     ]);
   }
-  cupGo() { const P = this.party; if (!P || this.phase !== 'cup') return; this.phase = 'cup-go'; const G = P.next; this.startGame(G, { genre: G.dance ? Object.keys(GENRES)[Math.floor(Math.random() * Object.keys(GENRES).length)] : undefined, party: true }); }
+  cupGo() { const P = this.party; if (!P || this.phase !== 'cup') return; this.phase = 'cup-go'; const G = P.next; this.startGame(G, { genre: G.dance ? Object.keys(GENRES)[Math.floor(Math.random() * Object.keys(GENRES).length)] : undefined, party: true }); if (P.finalRound) setTimeout(() => { if (this.party === P && this.phase === 'intro') { this.hud.banner('Final round!', '#ffd23f', 1.8, 'Cup points count double', 'low'); this.audio.hype(true); } }, 900); }
   enterPodium() {
     this.cleanupGame(); this.phase = 'podium'; this.phaseT = 0; this.cam.baseTo = 0.035;
     this.setWorld('stage', 0xffd23f); this.audio.playMusic('win'); this.audio.fanfare();

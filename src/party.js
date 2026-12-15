@@ -20,13 +20,14 @@ export class Party {
   get rounds() { return this.games.length; }
   get next() { return this.games[this.round]; }
   get over() { return this.round >= this.games.length; }
+  get finalRound() { return this.rounds > 1 && this.round === this.games.length - 1; } // the last round counts double, so the cup is never settled early
   // after a round: points for places (equal scores share) and for each player's own stars
   record(G, slots, scores) {
     const got = {};
     for (const s of slots) {
       const place = slots.filter(o => scores[o] > scores[s]).length;
       const stars = G.stars.filter(v => scores[s] >= v).length;
-      const p = (slots.length > 1 ? PLACE[place] ?? 0 : 0) + stars * STAR; got[s] = { p, place, stars };
+      const p = ((slots.length > 1 ? PLACE[place] ?? 0 : 0) + stars * STAR) * (this.finalRound ? 2 : 1); got[s] = { p, place, stars };
       this.pts[s] += p; this.joined.add(s);
     }
     this.history.push({ G, got }); this.round++;
@@ -60,7 +61,7 @@ export class Party {
     const rows = this.standings();
     const reel = shuffle(this.pool.filter(x => x !== G)).slice(0, 9).concat([G]);
     el.innerHTML = `<div class="cup-card">
-      <div class="cup-head"><span class="cup-trophy">${TROPHY}</span><h2>Wobble Cup</h2><em>Round ${this.round + 1} of ${this.rounds}</em></div>
+      <div class="cup-head"><span class="cup-trophy">${TROPHY}</span><h2>Wobble Cup</h2><em>${this.finalRound ? 'Final round: double points!' : `Round ${this.round + 1} of ${this.rounds}`}</em></div>
       ${rows.length ? `<div class="cup-rows">${rows.map((s, i) => `<div class="cup-row ${this.placeOf(s) === 0 ? 'lead' : ''}" style="--pc:${PLAYER_CSS[s]};animation-delay:${0.15 + i * 0.12}s"><b>${this.placeOf(s) + 1}</b><i></i><span>${PLAYER_NAMES[s]}</span>${last?.got[s] ? `<small>+${last.got[s].p}</small>` : ''}<strong>${this.pts[s]}</strong><u style="--w:${Math.max(0.04, this.pts[s] / Math.max(1, ...this.pts))}"></u></div>`).join('')}</div>` : `<p class="cup-note">${PLACE[0]} points for winning a round, ${STAR} for every star you earn</p>`}
       <div class="cup-next"><em>Next up</em><div class="reel"><div class="reel-strip">${reel.map(x => `<div class="reel-item" style="--c1:${x.colors[0]};--c2:${x.colors[1]}">${ICONS[x.icon]}<h3>${x.title}</h3></div>`).join('')}</div></div></div>
     </div>`;
