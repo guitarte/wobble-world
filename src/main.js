@@ -346,7 +346,7 @@ class App {
   enterHeroes() {
     if (this.busy) return; this.busy = true;
     this.hud.wipe('#ff8a3d', () => {
-      this.phase = 'genre'; this.hud.only = null; $('menu-title').classList.add('on'); $('menu-note').textContent = 'Hold a hand on a hero to become them';
+      this.phase = 'genre'; this.hud.only = null; $('menu-title').classList.add('on'); { const nx = nextUnlock(); $('menu-note').textContent = `Hold a hand on a hero to become them · Star jar ${totalStars()} ★${nx ? ` · ${nx.name} at ${nx.need}` : ''}`; }
       this.showHeroes(); this.hud.banner('Pick your hero', '#fff', 1.8, '', 'low');
     }).then(() => { this.busy = false; });
   }
