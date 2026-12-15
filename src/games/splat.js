@@ -25,7 +25,7 @@ export class SplatParty {
     const k = app.ws, ar = app.ar;
     // the canvas itself
     this.cv = document.createElement('canvas'); this.cv.width = CW; this.cv.height = CH; this.g = this.cv.getContext('2d');
-    this.tex = new THREE.CanvasTexture(this.cv); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4;
+    this.tex = new THREE.CanvasTexture(this.cv); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.generateMipmaps = false; this.tex.minFilter = THREE.LinearFilter; // re-uploaded while painting: no mipmaps to rebuild each time
     this.paper();
     this.W = Math.min(13.6, (app.half + 0.4) * 2); this.H = this.W / 2; this.y0 = app.ground + 0.35;
     const board = new THREE.Group(); board.position.set(0, this.y0 + this.H / 2, WZ); app.root.add(board); this.board = board;
@@ -100,7 +100,7 @@ export class SplatParty {
       else { if (this.air[s] > 0.12) this.bodySplat(p); this.air[s] = 0; }
     }
     this.updateBombs(dt, t, players);
-    if (this.dirty) { this.tex.needsUpdate = true; this.dirty = false; }
+    this.upT = (this.upT || 0) - dt; if (this.dirty && this.upT <= 0) { this.tex.needsUpdate = true; this.dirty = false; this.upT = 1 / 24; } // a 2 MB upload: two dozen a second is plenty
     // the score follows the canvas, twice a second
     this.tickT -= dt;
     if (this.tickT <= 0) {
