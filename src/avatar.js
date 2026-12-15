@@ -227,7 +227,7 @@ export class Avatar {
       thL: mk(G.limb, M.dark), thR: mk(G.limb, M.dark), shinL: mk(H.flare ? G.flare : G.limb, M.shin), shinR: mk(H.flare ? G.flare : G.limb, M.shin),
     };
     this.balls = { shL: mk(G.sphere, sleeve), shR: mk(G.sphere, sleeve), elL: mk(G.sphere, fore), elR: mk(G.sphere, fore), knL: mk(G.sphere, M.dark), knR: mk(G.sphere, M.dark) };
-    this.hands = [mk(G.sphere, M.glove), mk(G.sphere, M.glove)]; this.cuffs = [mk(G.torus, M.accent), mk(G.torus, M.accent)];
+    this.hands = [mk(G.sphere, M.glove), mk(G.sphere, M.glove)]; this.thumbs = [mk(G.sphere, M.glove), mk(G.sphere, M.glove)]; this.cuffs = [mk(G.torus, M.accent), mk(G.torus, M.accent)];
     this.feet = [0, 1].map(() => { const f = new THREE.Group(); this.group.add(f); const up = mk(G.sphere, M.shoe, f); up.scale.set(0.62, 0.52, 1); up.position.set(0, 0.2, 0); const sole = mk(G.sphere, M.white, f); sole.scale.set(0.68, 0.22, 1.08); sole.position.set(0, -0.2, 0.02); const toe = mk(G.sphere, M.white, f, null); toe.scale.set(0.5, 0.36, 0.4); toe.position.set(0, 0.08, 0.78); return f; });
 
     // head
@@ -388,6 +388,8 @@ export class Avatar {
     [[j.elL, j.wrL, j.haL], [j.elR, j.wrR, j.haR]].forEach(([el, wr, ha], i) => {
       tB.subVectors(wr, el).normalize(); const hnd = this.hands[i], cf = this.cuffs[i];
       hnd.position.set(ha.x, ha.y, za * 1.1); hnd.quaternion.setFromUnitVectors(UP, tB); hnd.scale.set(hr * 0.9, hr * 1.12, hr * 0.8);
+      const th = this.thumbs[i], inw = Math.sign(j.chest.x - ha.x) || (i ? -1 : 1); // a mitten thumb on the side toward the body
+      th.position.set(ha.x + inw * hr * 0.9 - tB.x * hr * 0.25, ha.y - tB.y * hr * 0.25 + hr * 0.1, za * 1.1 + hr * 0.4); th.scale.set(hr * 0.42, hr * 0.56, hr * 0.42); th.rotation.z = -inw * 0.5;
       cf.position.set(wr.x, wr.y, za * 1.02); cf.quaternion.setFromUnitVectors(FWD, tB); cf.scale.setScalar(ra * 0.95);
     });
     [[j.anL, j.ftL, -1], [j.anR, j.ftR, 1]].forEach(([an, ft, sg], i) => {

@@ -160,6 +160,7 @@ export class CloudClimb {
         if (L.cloudT > 0) { L.cloudT -= dt; if (L.cloudT <= 0) L.cloud.visible = false; }
       }
     }
+    if (!this.rush) { const top = Math.max(0, ...Object.values(this.lanes).map(L => L.best)), goal = (Math.floor(top / SUMMIT) + 1) * SUMMIT, st = top < 1 ? 'Reach up and grab!' : `Next summit: ${goal} m`; if (st !== this.st) { this.st = st; hud.setStatus(st); } }
     // the world sinks away below the climbers, so the whole picture says "up"
     const ls = Object.values(this.lanes); if (ls.length) {
       const avg = ls.reduce((a, L) => a + L.climb, 0) / ls.length, g = app.env.groups[app.env.name];
