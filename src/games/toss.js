@@ -44,7 +44,7 @@ function makeBalloon(color) {
 
 export class TossFair {
   static id = 'toss'; static title = 'Toss Fair'; static blurb = 'Fling water balloons at the fairground critters'; static icon = 'toss';
-  static colors = ['#ff9248', '#2b6fd6']; static theme = 'sunset'; static music = 'toy'; static stars = [1500, 2800, 4200];
+  static colors = ['#ff9248', '#2b6fd6']; static theme = 'sunset'; static music = 'toy'; static stars = [1500, 2800, 4200]; static ar = true;
   static howto = ['Swing a hand fast to throw', 'The balloon flies the way you swing', 'Back row and gold star score more', 'Do not soak the grumpy cloud!'];
 
   constructor(app) {
@@ -54,6 +54,7 @@ export class TossFair {
     for (const r of ROWS) {
       const rail = inked(GEO.box, sceneToon(0xfff1d6), INKS); rail.scale.set(26, 0.32, 0.4); rail.position.set(0, app.ground + r.y - 0.25 + 0.0, r.z - 0.1); this.stage.add(rail);
       for (let i = -12; i <= 12; i += 2) { const s = new THREE.Mesh(GEO.box, flat(0xff5a78)); s.scale.set(0.9, 0.33, 0.42); s.position.set(i, rail.position.y, rail.position.z); this.stage.add(s); }
+      if (app.ar) continue; // in mirror mode the rails float in your room, with no booth hiding it
       const skirt = new THREE.Mesh(GEO.box, sceneToon(r.z < -9 ? 0x2b6fd6 : 0xff9248)); skirt.scale.set(26, r.y + 1.2, 0.2); skirt.position.set(0, app.ground + (r.y - 0.4) / 2 - 0.3, r.z - 0.05); this.stage.add(skirt);
     }
   }

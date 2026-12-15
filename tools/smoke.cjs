@@ -4,7 +4,7 @@
 const { chromium } = require('playwright');
 const base = process.argv[2] || 'http://localhost:4173/';
 const GAMES = ['toss', 'climb', 'splat', 'beat', 'jelly', 'walls', 'comet', 'chop', 'pow', 'balloon', 'wing', 'laser', 'trot', 'bowl', 'lesson', 'battle', 'freeze', 'dot', 'topple'];
-const AR = ['splat', 'beat', 'balloon', 'chop', 'jelly', 'pow', 'topple', 'freeze'];
+const AR = ['toss', 'splat', 'beat', 'balloon', 'chop', 'jelly', 'pow', 'topple', 'freeze'];
 const runs = [];
 for (const g of GAMES) for (const n of [1, 2, 4]) runs.push(`sim=${n}&game=${g}`);
 for (const g of AR) runs.push(`sim=2&game=${g}&ar=1`);

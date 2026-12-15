@@ -56,7 +56,7 @@ Every game ends with a double-points finale, and every game has its own original
 
 ### Mirror mode
 
-With a camera, a fourth menu page appears: Mirror mode. The games on it (Beat Burst, Splat Party, Balloon Bop, Paper Chop, Jelly Jam, Pow Blocks, Topple Tower and Freeze Frame) show the live camera picture of your real room and your real selves, with the game drawn on top, instead of the heroes and the cartoon world. Each player gets a ring in their colour around each hand, and everything in the game is sized to how big the players look on camera.
+With a camera, a fourth menu page appears: Mirror mode. The games on it (Beat Burst, Splat Party, Toss Fair, Balloon Bop, Paper Chop, Jelly Jam, Pow Blocks, Topple Tower and Freeze Frame) show the live camera picture of your real room and your real selves, with the game drawn on top, instead of the heroes and the cartoon world. Each player gets a ring in their colour around each hand, and everything in the game is sized to how big the players look on camera.
 
 ### Heroes
 
