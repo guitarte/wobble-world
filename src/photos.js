@@ -12,18 +12,18 @@ const at = { x: 0, y: 0 };
 export class Photos {
   constructor(app) { this.app = app; this.el = $('photos'); this.shots = []; this.queue = []; this.lastT = [-9, -9, -9, -9]; this.pool = []; }
   reset() { this.shots = [null, null, null, null]; this.queue.length = 0; this.lastT = [-9, -9, -9, -9]; this.hide(); }
-  // A moment worth keeping. Bigger moments replace smaller ones; at most one picture a second per player.
+  // A moment worth keeping. Bigger moments replace smaller ones; at most one picture every two seconds per player.
   moment(slot, weight, label) {
     if (this.app.phase !== 'play' || /[?&]photos=0/.test(location.search)) return;
     const cur = this.shots[slot], t = this.app.t;
-    if (t - this.lastT[slot] < 1 || (cur && cur.weight > weight * 1.05)) return;
+    if (t - this.lastT[slot] < 2 || (cur && cur.weight >= weight)) return; // only a better moment; reading the picture back stalls the GPU a little
     if (!this.queue.some(q => q.slot === slot && q.weight >= weight)) this.queue.push({ slot, weight, label });
   }
   // Called right after the frame is drawn, while the picture is still on the canvas.
   take() {
     if (!this.queue.length) return;
     const app = this.app, tr = app.tracker;
-    for (const q of this.queue.splice(0)) {
+    for (const q of this.queue.splice(0, 1)) { // one picture per frame at most
       const p = tr.players[q.slot]; if (!p) continue;
       const c = this.canvas(q.slot), g = c.getContext('2d');
       let ok = false;
