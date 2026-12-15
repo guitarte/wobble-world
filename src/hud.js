@@ -132,9 +132,9 @@ export class HUD {
       c.style.transform = `translate(calc(${cx(p, h)} * var(--u)), calc(${-p.rig.cursorY(h)} * var(--u)))`; c.classList.toggle('on', show); c.dataset.live = '1'; n++;
     }
     // name tags float over each hero's head while choosing
-    const ph = this.app.phase, tagsOn = ph === 'menu' || ph === 'genre' || ph === 'results';
+    const ph = this.app.phase, tagsOn = ph === 'menu' || ph === 'genre' || ph === 'results' || ph === 'cup' || ph === 'podium';
     this.tags.forEach((t, i) => {
-      const p = this.app.players.find(q => q.slot === i); t.classList.toggle('on', !!p && tagsOn); t.classList.toggle('win', ph === 'results' && !!this.app.winSlots?.includes(i)); if (!p) return;
+      const p = this.app.players.find(q => q.slot === i); t.classList.toggle('on', !!p && tagsOn); t.classList.toggle('win', (ph === 'results' || ph === 'podium') && !!this.app.winSlots?.includes(i)); if (!p) return;
       // through the camera, so a tag stays under its hero while the camera swings and pushes in
       const a = this.app, at = a.cam.toStage(p.rig.j.hipC.x, p.rig.floorY - 0.32, 0, a.w / 2 / a.u, a.h / 2 / a.u, this.tagAt), y = Math.max(-4.12, at.y);
       t.style.transform = `translate(-50%, -50%) translate(calc(${Math.max(-7.4, Math.min(7.4, at.x)).toFixed(3)} * var(--u)), calc(${(-y).toFixed(3)} * var(--u))) rotate(${i % 2 ? 3 : -3}deg)`;
@@ -167,13 +167,13 @@ export class HUD {
   }
 
   // ----- results
-  showResults({ title, rows, stars, best, isBest, note }) {
+  showResults({ title, rows, stars, best, isBest, note, cup }) {
     const starHtml = [0, 1, 2].map(i => `<span class="star ${i < stars ? 'lit' : ''}">★</span>`).join('');
     // a short, wide card: it has to leave the heroes' faces in view below it
     const rank = rows.map(r => 1 + rows.filter(o => o.score > r.score).length); // equal scores share a place
     this.resEl.innerHTML = `<div class="res-card"><div class="res-head"><h2>${title}</h2><div class="stars">${starHtml}</div></div>
       <div class="rows ${rows.length < 2 ? 'one' : ''}">${rows.map((r, i) => `<div class="row ${rank[i] === 1 ? 'win' : ''}" style="--pc:${r.css};animation-delay:${0.2 + i * 0.15}s"><b>${r.badge ?? rank[i]}</b><i></i><span>${r.name}</span><strong data-to="${r.score}">0</strong></div>`).join('')}</div>
-      <div class="res-foot"><div class="best ${isBest ? 'new' : ''}">${isBest ? 'New best score!' : (best ? `Best: ${best.toLocaleString()}` : '')}</div>${note ? `<div class="note">${note}</div>` : ''}</div></div>`;
+      <div class="res-foot ${cup ? 'cup' : ''}"><div class="best ${isBest ? 'new' : ''}">${isBest ? 'New best score!' : (best ? `Best: ${best.toLocaleString()}` : '')}</div>${note ? `<div class="note">${note}</div>` : ''}</div></div>`;
     this.resEl.classList.add('on');
     const t0 = performance.now(), audio = this.app.audio, id = this.resId = (this.resId || 0) + 1; let ticks = 0, starN = 0;
     const tick = () => {

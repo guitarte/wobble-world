@@ -33,6 +33,8 @@ import { DotSays } from './games/dotsays.js';
 import { WobbleBowl } from './games/bowl.js';
 import { Mirror } from './mirror.js';
 import { StageCam } from './stagecam.js';
+import { Party, TROPHY } from './party.js';
+ICONS.party = TROPHY;
 
 // The game library, a page of five at a time. The mirror page needs a real camera: it
 // shows the players themselves, in their own room, with the game drawn on top.
@@ -173,7 +175,7 @@ class App {
     try { navigator.wakeLock?.request('screen').catch(() => {}); } catch (e) { /* optional */ }
     const g = qs.get('game'); const G = g && GAMES.find(x => x.id === g);
     this.page = (+qs.get('page') || 1) - 1;
-    if (G) this.startGame(G, { genre: qs.get('genre') || 'pop', lesson: qs.has('lesson') ? +qs.get('lesson') - 1 : undefined, ar: qs.has('ar') }); else this.enterMenu();
+    if (qs.has('party')) { this.enterMenu(); this.startParty(); } else if (G) this.startGame(G, { genre: qs.get('genre') || 'pop', lesson: qs.has('lesson') ? +qs.get('lesson') - 1 : undefined, ar: qs.has('ar') }); else this.enterMenu();
   }
   // Mirror mode on or off. In it, bodies stay where the camera sees them and the heroes step aside.
   setAR(on) {
@@ -208,7 +210,7 @@ class App {
   // On menus the hand is a stretched pointer, so aim the pretend player's hand where its cursor lands under the real pointer.
   aimPointer() {
     if (!this.sim || !this.ptr) return; let { x, y } = this.ptr;
-    if (this.phase === 'menu' || this.phase === 'genre' || this.phase === 'results') { const p0 = this.players.find(p => p.slot === 0); if (p0) { x = p0.rig.uncursorX(x); y = p0.rig.uncursorY(y); } }
+    if (this.phase === 'menu' || this.phase === 'genre' || this.phase === 'results' || this.phase === 'cup' || this.phase === 'podium') { const p0 = this.players.find(p => p.slot === 0); if (p0) { x = p0.rig.uncursorX(x); y = p0.rig.uncursorY(y); } }
     this.sim.pointer.x = x; this.sim.pointer.y = y;
   }
 
@@ -281,7 +283,7 @@ class App {
 
   botIntent(i, p, bot, t) {
     if ((this.phase === 'play' || this.phase === 'count' || this.phase === 'intro') && this.game?.botIntent) return this.game.botIntent(i, p, bot, t, this.phase === 'play');
-    if (this.phase === 'menu' || this.phase === 'genre' || this.phase === 'results') { // idle: wave now and then
+    if (this.phase === 'menu' || this.phase === 'genre' || this.phase === 'results' || this.phase === 'cup' || this.phase === 'podium') { // idle: wave now and then
       const w = i > 0 && Math.sin(t * 0.5 + i * 2.2) > 0.6; return w ? { arms: i % 2 ? [null, [70 + Math.sin(t * 9) * 14, 70]] : [[70 + Math.sin(t * 9) * 14, 70], null] } : {};
     }
     return {};
@@ -290,7 +292,7 @@ class App {
   // ------------------------------------------------------------ menu
   exitButton() { return { x: -7.2, y: 3.75, w: 1.1, h: 1.1, dwell: 1.6, cls: 'exit', quiet: true, html: ICONS.home, onSelect: () => this.toMenu() }; }
   enterMenu() {
-    this.cleanupGame(); this.phase = 'menu'; this.setAR(false); this.cam.baseTo = 0; this.cam.beat = 0.3;
+    this.cleanupGame(); if (this.party) { this.party.hideBoard(); this.party = null; } this.phase = 'menu'; this.setAR(false); this.cam.baseTo = 0; this.cam.beat = 0.3;
     if (this.make) { const { slot } = this.make; this.make = null; this.heroes.wear(slot, null); this.dress(slot); } // a hero left half-made is dropped
     this.hud.only = null;
     this.setWorld('meadow'); this.audio.playMusic('menu'); this.audio.duck(false);
@@ -309,6 +311,7 @@ class App {
     if (pg.camera) for (const c of cards) c.html += `<span class="cam">${ICONS.mirror}</span>`;
     cards.push(this.sideButton(-6.85, `${ICONS.hero}<h3>Heroes</h3>`, ['#ff8a3d', '#d6306f'], () => this.enterHeroes()));
     if (pages.length > 1) cards.push(this.sideButton(6.85, `${ICONS.more}<h3>More games</h3>`, ['#8f6bff', '#5a35d6'], () => { this.page = (this.page + 1) % pages.length; this.showMenu(); }, { repeat: true }));
+    cards.push(this.sideButton(6.85, `${ICONS.party}<h3>Party cup</h3>`, ['#ffd23f', '#ff7a1a'], () => this.startParty(), { y: -1.55, cls: 'side mini party' }));
     this.hud.setButtons(cards);
   }
 
@@ -396,13 +399,39 @@ class App {
     this.hud.banner('Pick a lesson', '#fff', 1.8, '', 'low'); this.audio.playMusic(g.music);
   }
 
+  // ------------------------------------------------------------ party cup
+  // Four games in a row, chosen by a spinning reel; cup points after each, a podium at the end.
+  startParty() {
+    if (this.busy) return; this.busy = true;
+    const last = this.party?.games?.map(G => G.id) || [];
+    this.party = new Party(this, [PAGES[0].games, PAGES[1].games, [DanceBattle, FreezeFrame, DotSays, ToppleTower]], +qs.get('rounds') || 4, last);
+    this.hud.wipe('#ffd23f', () => this.enterCup()).then(() => { this.busy = false; });
+  }
+  enterCup() {
+    this.cleanupGame(); this.setAR(false); this.phase = 'cup'; this.phaseT = qs.has('fast') ? 0.6 : 9; this.cam.baseTo = 0; this.cam.beat = 0.6;
+    this.setWorld('stage', 0xffd23f); this.audio.playMusic('menu'); this.audio.duck(false);
+    this.party.showBoard();
+    this.hud.setButtons([
+      { ...this.exitButton(), quiet: false, onSelect: () => this.toMenu() },
+      { x: 6.35, y: 2.55, w: 2.5, h: 1.9, cls: 'side', colors: ['#2fe0a0', '#12a877'], html: `${ICONS.more}<h3>Let's go!</h3>`, onSelect: () => this.cupGo() },
+    ]);
+  }
+  cupGo() { const P = this.party; if (!P || this.phase !== 'cup') return; this.phase = 'cup-go'; const G = P.next; this.startGame(G, { genre: G.dance ? Object.keys(GENRES)[Math.floor(Math.random() * Object.keys(GENRES).length)] : undefined, party: true }); }
+  enterPodium() {
+    this.cleanupGame(); this.phase = 'podium'; this.phaseT = 0; this.cam.baseTo = 0.035;
+    this.setWorld('stage', 0xffd23f); this.audio.playMusic('win'); this.audio.fanfare();
+    this.winSlots = this.party.showPodium(); this.nextRing = 0.6; this.nextFw = 0.5; this.fwLeft = 24; this.resultsBtns = false;
+    for (const s of this.winSlots) this.avatars[s]?.cheer(1);
+    this.fx.confetti({ x: -5, y: 0 }, 120); this.fx.confetti({ x: 5, y: 0 }, 120); this.fx.speedLines(); this.cam.punch(0.3);
+  }
+
   // ------------------------------------------------------------ game flow
   best(id) { try { return +localStorage.getItem('ww-best-' + id) || 0; } catch (e) { return 0; } }
   cleanupGame() {
     this.game?.dispose?.(); this.game = null; this.root.clear(); this.fx.clear(); for (const a of this.avatars) if (a) a.size = 1;
     this.paused = false; this.awayT = 0; this.rootEl.classList.remove('paused'); this.awardQ = []; this.resetFeel();
     this.hud.hideTop(); this.hud.hideHowto(); this.hud.hideResults(); this.hud.clearButtons(); this.hud.hint('');
-    $('menu-title').classList.remove('on'); $('pip').classList.remove('on');
+    $('menu-title').classList.remove('on'); $('pip').classList.remove('on'); this.party?.hideBoard();
   }
   startGame(G, opts = {}) {
     if (this.busy) return; this.busy = true; this.lastGame = [G, opts];
@@ -450,7 +479,13 @@ class App {
     const best = this.best(G.id), isBest = top > best && top > 0;
     if (isBest) { try { localStorage.setItem('ww-best-' + G.id, top); } catch (e) { /* fine */ } }
     this.hud.hideTop(); this.hud.clearButtons(); this.hud.hint('');
-    this.hud.showResults({ title: custom.title || (rows.length > 1 ? (rows[1].score === rows[0].score ? "It's a tie!" : `${rows[0].name} wins!`) : 'Nice moves!'), rows, stars, best, isBest, note: custom.note });
+    let note = custom.note;
+    if (this.party) { // cup points for this round go under the scores
+      const got = this.party.record(G, slots, this.scores);
+      const cup = slots.map(s => `<b style="color:${PLAYER_CSS[s]}">${PLAYER_NAMES[s]}</b> +${got[s].p}`).join(' · ');
+      note = `${ICONS.party}Cup points: ${cup || 'none'}`;
+    }
+    this.hud.showResults({ title: custom.title || (rows.length > 1 ? (rows[1].score === rows[0].score ? "It's a tie!" : `${rows[0].name} wins!`) : 'Nice moves!'), rows, stars, best, isBest, note, cup: !!this.party });
     this.audio.duck(true); this.audio.fanfare();
     this.winSlots = rows.filter(r => r.slot !== undefined && r.score === rows[0].score).map(r => r.slot); this.nextRing = 0.6; for (const w of this.winSlots) this.avatars[w]?.cheer(1);
     this.fx.confetti({ x: -5, y: 0 }, 70); this.fx.confetti({ x: 5, y: 0 }, 70);
@@ -513,6 +548,22 @@ class App {
       if (this.game.done) this.finish();
     } else if (this.phase === 'finish') {
       this.phaseT -= dt; if (this.phaseT <= 0) this.toResults();
+    } else if (this.phase === 'cup') {
+      // the next round starts by itself unless somebody is choosing something
+      this.hud.hint(this.players.length ? `Next game in ${Math.max(0, Math.ceil(this.phaseT))}... or hold Let's go!` : (this.sim ? '' : 'Step in front of the camera to join'));
+      if (!this.hud.buttons.some(b => b.p > 0.05)) this.phaseT -= dt;
+      if (this.phaseT <= 0 && !this.busy) { this.hud.hint(''); this.cupGo(); }
+    } else if (this.phase === 'podium') {
+      this.phaseT += dt; this.fx.rain(dt * 0.8);
+      if (this.phaseT > this.nextRing) { this.nextRing = this.phaseT + 0.75; for (const wp of players) if (this.winSlots.includes(wp.slot)) { this.fx.ring(wp.rig.j.chest, 0xffd23f, 2.6, 0.7, 0.5); this.avatars[wp.slot]?.cheer(0.6); } }
+      if (this.phaseT > this.nextFw && this.fwLeft > 0) { this.fwLeft--; this.nextFw = this.phaseT + 0.25 + Math.random() * 0.4; this.fx.firework((Math.random() - 0.5) * 14, 0.5 + Math.random() * 3.2, PLAYER_COLORS[Math.floor(Math.random() * 4)]); this.audio.pop(Math.floor(Math.random() * 8)); }
+      if (this.phaseT > 3 && !this.resultsBtns) {
+        this.resultsBtns = true;
+        this.hud.setButtons([
+          { x: -6, y: 1.95, w: 3, h: 2.3, cls: 'side', colors: ['#8f6bff', '#5a35d6'], html: `${ICONS.home}<h3>Menu</h3>`, onSelect: () => this.toMenu() },
+          { x: 6, y: 1.95, w: 3, h: 2.3, cls: 'side', colors: ['#ffd23f', '#ff7a1a'], html: `${ICONS.party}<h3>New cup</h3>`, onSelect: () => this.startParty() },
+        ]);
+      }
     } else if (this.phase === 'results') {
       this.phaseT += dt; this.fx.rain(dt * 0.5);
       if (this.awardQ.length && this.phaseT > this.awardQ[0].at) {
@@ -527,6 +578,15 @@ class App {
       }
       // fireworks: one for every star earned, then a few more for luck
       if (this.phaseT > this.nextFw && this.fwLeft > 0) { this.fwLeft--; this.nextFw = this.phaseT + 0.35 + Math.random() * 0.5; const c = PLAYER_COLORS[Math.floor(Math.random() * 4)]; this.fx.firework((Math.random() - 0.5) * 13, 0.5 + Math.random() * 3, c); this.audio.pop(Math.floor(Math.random() * 8)); }
+      if (this.phaseT > 2.2 && !this.resultsBtns && this.party) {
+        this.resultsBtns = true; const P = this.party, go = () => { if (this.busy) return; this.busy = true; this.hud.wipe('#ffd23f', () => (P.over ? this.enterPodium() : this.enterCup())).then(() => { this.busy = false; }); };
+        this.cupNext = go; this.cupAuto = qs.has('fast') ? 3 : 14;
+        this.hud.setButtons([
+          { x: -6, y: 1.95, w: 3, h: 2.3, cls: 'side', colors: ['#8f6bff', '#5a35d6'], html: `${ICONS.home}<h3>Stop the cup</h3>`, onSelect: () => this.toMenu() },
+          { x: 6, y: 1.95, w: 3, h: 2.3, cls: 'side', colors: ['#ffd23f', '#ff7a1a'], html: `${ICONS.party}<h3>${P.over ? 'Cup final!' : 'Next round'}</h3>`, onSelect: go },
+        ]);
+      }
+      if (this.party && this.resultsBtns && this.phaseT > this.cupAuto && !this.busy && !this.hud.buttons.some(b => b.fired || b.p > 0.05)) { this.cupAuto = Infinity; this.hud.buttons.find(b => b.html.includes('Cup final') || b.html.includes('Next round'))?.el.click(); }
       if (this.phaseT > 2.2 && !this.resultsBtns) {
         this.resultsBtns = true; const [G, opts] = this.lastGame;
         this.hud.setButtons([

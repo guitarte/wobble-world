@@ -232,3 +232,44 @@ button.big:disabled { opacity: .6; cursor: wait; }
 #rotate.on { display: grid; }
 @media (max-height: 520px) { #boot .tag { margin: .7em 0 .7em; } .tips { font-size: 12px; padding: .4em .9em; margin-top: .7em; max-width: 44em; line-height: 1.35; } .tips li { display: inline; } #boot-msg { margin-top: .5em; min-height: 1em; } #boot::after { width: 92vmin; top: -6%; } }
 @media (prefers-reduced-motion: reduce) { #boot .logo span, #boot::after, .btn-body > svg, #howto.on .how-icon svg, #howto.on .how-icon::before { animation: none; } }
+
+/* ---- Party cup: standings between rounds, the game reel, and the podium */
+#cup { position: absolute; left: 50%; top: calc(50% - var(--u) * 4.2); transform: translateX(-50%) scale(.8) rotate(-3deg); opacity: 0; visibility: hidden; transition: all .45s cubic-bezier(.2, 1.4, .4, 1); }
+#cup.on { opacity: 1; visibility: visible; transform: translateX(-50%); }
+.cup-card { position: relative; width: calc(var(--u) * 8.6); background: var(--paper); color: var(--ink); padding: .35em .9em .6em; border: calc(var(--u) * 0.07) solid var(--ink); box-shadow: calc(var(--u) * 0.14) calc(var(--u) * 0.14) 0 var(--ink); transform: rotate(-1deg); text-align: center; }
+.cup-card::before { content: ''; position: absolute; inset: 0; background: radial-gradient(rgba(255, 194, 26, .45) 34%, transparent 37%) 0 0 / calc(var(--u) * 0.15) calc(var(--u) * 0.15); -webkit-mask-image: linear-gradient(200deg, #000, transparent 60%); mask-image: linear-gradient(200deg, #000, transparent 60%); }
+.cup-card > * { position: relative; }
+.cup-head { display: flex; align-items: center; justify-content: center; gap: .5em; }
+.cup-head h2 { margin: 0; font-family: 'Bangers', sans-serif; font-weight: 400; letter-spacing: .035em; font-size: calc(var(--u) * 0.66); line-height: 1.05; color: var(--sun); text-shadow: var(--ol), .06em .08em 0 var(--ink); transform: rotate(-2deg); }
+.cup-head em { font-style: normal; font-weight: 700; background: var(--ink); color: var(--sun); padding: .1em .7em; transform: skewX(-8deg); font-size: calc(var(--u) * 0.26); }
+.cup-trophy svg { width: calc(var(--u) * 0.75); height: calc(var(--u) * 0.75); display: block; animation: bob 1.2s ease-in-out infinite alternate; }
+.cup-trophy.big svg { width: calc(var(--u) * 1.25); height: calc(var(--u) * 1.25); }
+.cup-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .6em; margin-top: .1em; }
+.cup-row { position: relative; display: flex; align-items: center; gap: .45em; background: #fff; border: calc(var(--u) * 0.035) solid var(--ink); padding: .1em .6em .1em .25em; margin-top: .3em; font-size: calc(var(--u) * 0.3); font-weight: 700; transform: skewX(-5deg); overflow: hidden; animation: row .45s cubic-bezier(.2, 1.4, .4, 1) backwards; }
+.cup-row.lead { background: var(--sun); box-shadow: calc(var(--u) * 0.05) calc(var(--u) * 0.05) 0 var(--ink); }
+.cup-row b { width: 1.4em; height: 1.4em; background: var(--ink); color: #fff; display: grid; place-items: center; font-family: 'Bangers', sans-serif; font-weight: 400; z-index: 1; }
+.cup-row i { width: 1em; height: 1em; background: var(--pc); border: .1em solid var(--ink); border-radius: 50%; z-index: 1; }
+.cup-row span { flex: 1; text-align: left; z-index: 1; white-space: nowrap; }
+.cup-row small { color: #12a877; font-weight: 700; z-index: 1; }
+.cup-row strong { font-family: 'Bangers', sans-serif; font-weight: 400; font-size: 1.3em; z-index: 1; font-variant-numeric: tabular-nums; }
+.cup-row u { position: absolute; left: 0; bottom: 0; height: .22em; width: calc(var(--w) * 100%); background: var(--pc); transform-origin: left; animation: grow .9s .4s cubic-bezier(.2, 1.2, .4, 1) backwards; }
+@keyframes grow { from { transform: scaleX(0); } }
+.cup-note { margin: .35em 0 0; font-size: calc(var(--u) * 0.22); font-weight: 600; opacity: .8; }
+.cup-next { display: flex; align-items: center; justify-content: center; gap: .6em; margin-top: .45em; }
+.cup-next > em { font-family: 'Bangers', sans-serif; font-style: normal; font-size: calc(var(--u) * 0.4); color: var(--pink); text-shadow: var(--ol); transform: rotate(-4deg); }
+.reel { position: relative; width: calc(var(--u) * 4.4); height: calc(var(--u) * 0.95); overflow: hidden; border: calc(var(--u) * 0.05) solid var(--ink); background: var(--ink); }
+.reel-strip { will-change: transform; }
+.reel-item { height: calc(var(--u) * 0.85); display: flex; align-items: center; gap: .4em; padding: 0 .5em; background: linear-gradient(120deg, var(--c1), var(--c2)); color: #fff; }
+.reel-item svg { width: calc(var(--u) * 0.66); height: calc(var(--u) * 0.66); flex: none; }
+.reel-item h3 { margin: 0; font-family: 'Bangers', sans-serif; font-weight: 400; letter-spacing: .035em; font-size: calc(var(--u) * 0.46); text-shadow: var(--ol), .05em .07em 0 var(--ink); white-space: nowrap; }
+.cup-next.landed .reel { animation: landed .5s cubic-bezier(.2, 1.6, .4, 1); box-shadow: 0 0 0 calc(var(--u) * 0.06) var(--sun), calc(var(--u) * 0.12) calc(var(--u) * 0.12) 0 var(--ink); }
+@keyframes landed { 30% { transform: scale(1.15) rotate(-3deg); } }
+.podium { display: flex; align-items: flex-end; justify-content: center; gap: .25em; margin-top: .3em; height: calc(var(--u) * 2.1); }
+.podium .step { width: calc(var(--u) * 2.2); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: .05em; background: var(--pc); border: calc(var(--u) * 0.05) solid var(--ink); padding-top: .2em; color: #fff; animation: rise .6s cubic-bezier(.2, 1.4, .4, 1) backwards; transform-origin: bottom; }
+.podium .p1 { height: 100%; box-shadow: 0 0 0 calc(var(--u) * 0.06) var(--sun); } .podium .p2 { height: 74%; } .podium .p3 { height: 56%; }
+.podium span, .podium strong, .podium b { font-family: 'Bangers', sans-serif; font-weight: 400; letter-spacing: .035em; text-shadow: var(--ol); }
+.podium span { font-size: calc(var(--u) * 0.36); } .podium strong { font-size: calc(var(--u) * 0.5); color: var(--sun); } .podium b { font-size: calc(var(--u) * 0.3); opacity: .9; }
+@keyframes rise { from { transform: scaleY(0); } }
+.res-foot.cup .note { display: flex; align-items: center; gap: .3em; } .res-foot.cup .note svg { width: 1.4em; height: 1.4em; }
+.btn.party { animation: btn-in .5s cubic-bezier(.2, 1.4, .4, 1) backwards, partyglow 1.4s ease-in-out infinite alternate; }
+@keyframes partyglow { to { filter: drop-shadow(0 0 calc(var(--u) * 0.12) var(--sun)); } }
