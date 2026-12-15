@@ -474,7 +474,7 @@ class App {
   }
   addScore(slot, pts, pos, o = {}) {
     // catch-up help: a player far behind gets a quarter more for each hit, so a little one can stay in the race
-    if (pts > 0 && this.phase === 'play' && this.seen.size > 1 && !qs.has('boost0') && qs.get('boost') !== '0') {
+    if (pts > 0 && this.phase === 'play' && this.seen.size > 1 && qs.get('boost') !== '0') {
       let lead = 0; for (const s of this.seen) lead = Math.max(lead, this.scores[s]);
       const on = lead >= 300 && this.scores[slot] < lead * 0.6; if (on) pts = Math.max(pts + 5, Math.round(pts * 1.25 / 5) * 5);
       if (on !== !!this.boosted[slot]) { this.boosted[slot] = on; this.hud.setBoost(slot, on); }

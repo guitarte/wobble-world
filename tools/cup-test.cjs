@@ -13,7 +13,7 @@ const { chromium } = require('playwright');
     const r = await p.evaluate(() => {
       const a = window.__ww; a.renderer.setAnimationLoop(null); a.noRender = true; window.__now = window.__now || performance.now();
       const seen = [];
-      for (let i = 0; i < 30; i++) { window.__now += 33.3; a.frame(window.__now); const ph = a.phase + (a.game ? ':' + a.game.constructor.id : ''); if (ph !== window.__ph) { window.__ph = ph; seen.push(ph + '@' + a.t.toFixed(0)); } }
+      for (let i = 0; i < 30; i++) { window.__now += 33.3; a.frame(window.__now); const ph = a.phase + (a.game ? ':' + a.game.constructor.id : ''); if (ph !== window.__ph) { window.__ph = ph; if (a.phase === 'cup') { a.noRender = false; window.__now += 33.3; a.frame(window.__now); a.noRender = true; } const m = a.renderer.info.memory; seen.push(ph + '@' + a.t.toFixed(0) + (a.phase === 'cup' ? ` [geo ${m.geometries} tex ${m.textures} prog ${a.renderer.info.programs.length} heap ${Math.round((performance.memory?.usedJSHeapSize || 0) / 1e6)}MB]` : '')); } }
       return { seen, podium: a.phase === 'podium', pts: a.party?.pts, rounds: a.party?.history.map(h => h.G.id + ' ' + JSON.stringify(Object.fromEntries(Object.entries(h.got).map(([s, g]) => [s, g.p])))) };
     });
     log.push(...r.seen);
