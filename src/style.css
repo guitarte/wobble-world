@@ -304,3 +304,5 @@ button.big:disabled { opacity: .6; cursor: wait; }
 .btn .daily { position: absolute; left: 50%; top: 3%; transform: translateX(-50%) rotate(-4deg); white-space: nowrap; z-index: 2; font: 700 calc(var(--u) * 0.15)/1 Fredoka, sans-serif; text-transform: uppercase; background: #7cf05a; color: var(--ink); border: calc(var(--u) * 0.028) solid var(--ink); padding: .2em .5em; box-shadow: .08em .1em 0 var(--ink); animation: daily 1.2s ease-in-out infinite alternate; }
 .btn .daily.done { background: var(--paper); animation: none; }
 @keyframes daily { to { transform: translateX(-50%) rotate(-2deg) scale(1.1); } }
+.btn .onoff { position: absolute; right: 4%; top: 6%; font: 700 calc(var(--u) * 0.15)/1 Fredoka, sans-serif; text-transform: uppercase; background: var(--paper); color: var(--ink); border: calc(var(--u) * 0.025) solid var(--ink); padding: .2em .45em; }
+.btn.gentle .onoff { background: var(--sun); }

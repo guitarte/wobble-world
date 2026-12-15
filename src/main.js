@@ -312,6 +312,10 @@ class App {
     $('menu-title').classList.add('on'); $('pip').classList.toggle('on', this.tracker.mode === 'camera');
     this.showMenu();
   }
+  // Gentle pace: every game that does not follow the music runs at three quarters speed, for little ones
+  get gentle() { if (qs.has('gentle')) return true; try { return localStorage.getItem('ww-gentle') === '1'; } catch (e) { return false; } }
+  set gentle(v) { try { localStorage.setItem('ww-gentle', v ? '1' : '0'); } catch (e) { /* fine */ } }
+  paceOf(G) { return this.gentle && !G.dance && G.id !== 'beat' ? 0.75 : 1; }
   sideButton(x, html, colors, onSelect, o = {}) { return { x, y: 0.3, w: 2.1, h: 1.5, cls: 'side mini', colors, html, onSelect, ...o }; }
   showMenu() {
     const pages = PAGES.filter(pg => !pg.camera || this.tracker.mode === 'camera' || qs.has('ar')), pg = pages[this.page % pages.length], n = pg.games.length;
@@ -324,6 +328,7 @@ class App {
     });
     if (pg.camera) for (const c of cards) c.html += `<span class="cam">${ICONS.mirror}</span>`;
     cards.push(this.sideButton(-6.85, `${ICONS.hero}<h3>Heroes</h3>`, ['#ff8a3d', '#d6306f'], () => this.enterHeroes()));
+    cards.push(this.sideButton(-6.85, `${ICONS.gentle}<h3>Gentle pace</h3><span class="onoff">${this.gentle ? 'On' : 'Off'}</span>`, this.gentle ? ['#7cf05a', '#1f9f6a'] : ['#4fb8ff', '#3a4fd0'], () => { this.gentle = !this.gentle; this.audio.select?.(); this.hud.banner(this.gentle ? 'Gentle pace' : 'Full speed', '#fff', 1.4, this.gentle ? 'Games run a bit slower, for little ones' : 'Games run at full speed', 'low'); this.showMenu(); }, { y: -1.55, cls: 'side mini' + (this.gentle ? ' gentle' : '') }));
     if (pages.length > 1) cards.push(this.sideButton(6.85, `${ICONS.more}<h3>More games</h3>`, ['#8f6bff', '#5a35d6'], () => { this.page = (this.page + 1) % pages.length; this.showMenu(); }, { repeat: true }));
     cards.push(this.sideButton(6.85, `${ICONS.party}<h3>Party cup</h3>`, ['#ffd23f', '#ff7a1a'], () => this.startParty(), { y: -1.55, cls: 'side mini party' }));
     this.hud.setButtons(cards);
@@ -583,7 +588,7 @@ class App {
       if (this.tracker.mode === 'camera') {
         if (players.length ? this.paused : !this.paused) { this.awayT += dt; if (this.awayT > (this.paused ? 0.35 : 1.1)) this.setPaused(!this.paused); } else this.awayT = 0;
       }
-      if (!this.paused) this.game.update(this.fx.stopT > 0 ? dt * 0.06 : dt, t, players);
+      if (!this.paused) this.game.update((this.fx.stopT > 0 ? dt * 0.06 : dt) * this.paceOf(this.game.constructor), t, players);
       if (this.game.done) this.finish();
     } else if (this.phase === 'finish') {
       this.phaseT -= dt; if (this.phaseT <= 0) this.toResults();
