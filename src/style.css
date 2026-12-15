@@ -298,3 +298,6 @@ button.big:disabled { opacity: .6; cursor: wait; }
 .btn.locked h3 { opacity: .7; }
 .btn .lock { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%) rotate(-6deg); font-family: Bangers, sans-serif; font-size: calc(var(--u) * 0.36); background: var(--sun); color: var(--ink); border: calc(var(--u) * 0.035) solid var(--ink); padding: .05em .45em; box-shadow: .08em .1em 0 var(--ink); letter-spacing: .03em; }
 .res-foot .jar { color: var(--sun); font-weight: 700; }
+/* catch-up help: a little tag on the score chip of a player who is getting it */
+.chip.boost::after { content: 'Boost'; position: absolute; left: 50%; bottom: -0.95em; transform: translateX(-50%) rotate(-3deg); font: 700 calc(var(--u) * 0.15)/1 Fredoka, sans-serif; text-transform: uppercase; letter-spacing: .04em; background: #7cf05a; color: var(--ink); border: calc(var(--u) * 0.025) solid var(--ink); padding: .15em .45em; animation: boost-in .3s steps(3); }
+@keyframes boost-in { from { transform: translateX(-50%) scale(0) rotate(-3deg); } }

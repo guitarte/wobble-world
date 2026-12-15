@@ -237,7 +237,7 @@ class App {
   }
   // ------------------------------------------------------------ feel
   resetFeel() {
-    this.heat = [0, 0, 0, 0]; this.heatIdle = [0, 0, 0, 0]; this.fire = [false, false, false, false];
+    this.heat = [0, 0, 0, 0]; this.heatIdle = [0, 0, 0, 0]; this.fire = [false, false, false, false]; this.boosted = [false, false, false, false]; for (let i = 0; i < 4; i++) this.hud?.setBoost(i, false);
     this.stats = [0, 1, 2, 3].map(() => ({ t: 0, hand: 0, jumps: 0, travel: 0, reach: 0, low: 0, fire: 0 }));
     for (let s = 0; s < 4; s++) this.hud?.setHot(s, false);
   }
@@ -466,6 +466,12 @@ class App {
     }).then(() => { this.busy = false; });
   }
   addScore(slot, pts, pos, o = {}) {
+    // catch-up help: a player far behind gets a quarter more for each hit, so a little one can stay in the race
+    if (pts > 0 && this.phase === 'play' && this.seen.size > 1 && !qs.has('boost0') && qs.get('boost') !== '0') {
+      let lead = 0; for (const s of this.seen) lead = Math.max(lead, this.scores[s]);
+      const on = lead >= 300 && this.scores[slot] < lead * 0.6; if (on) pts = Math.max(pts + 5, Math.round(pts * 1.25 / 5) * 5);
+      if (on !== !!this.boosted[slot]) { this.boosted[slot] = on; this.hud.setBoost(slot, on); }
+    }
     this.scores[slot] = Math.max(0, this.scores[slot] + pts); this.hud.setScore(slot, this.scores[slot], o.sub);
     if (pos) this.fx.popup(pos, o.text ?? (pts > 0 ? '+' + pts : String(pts)), o.color ?? PLAYER_CSS[slot], o.cls || '');
     if (pts > 0 && o.cheer !== 0) this.avatars[slot]?.cheer(o.cheer ?? 0.5);

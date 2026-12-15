@@ -67,6 +67,7 @@ export class HUD {
   }
   removeScore(slot) { this.chips[slot]?.remove(); delete this.chips[slot]; }
   // a player on a streak gets a chip that burns; the leader's chip wears a crown
+  setBoost(slot, on) { this.chips[slot]?.classList.toggle('boost', on); }
   setHot(slot, on) { this.chips[slot]?.classList.toggle('hot', on); }
   setLeader(slot) { if (this.leader === slot) return; this.leader = slot; for (const k in this.chips) this.chips[k].classList.toggle('lead', +k === slot); }
   // a line under a player's name on the scoreboard: the award they earned this round
