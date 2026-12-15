@@ -132,7 +132,12 @@ export class Environment {
       const cl = new THREE.Group(); const m = std(cc[i % 5], { roughness: 0.55 });
       const n = 3 + (i % 4);
       for (let k = 0; k < n; k++) {
-        if (i % 3 === 0) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.3, rnd(1.2, 3), 8), m); b.position.set(rnd(-0.8, 0.8), 0.8, rnd(-0.6, 0.6)); b.rotation.z = rnd(-0.5, 0.5); cl.add(b); const tip = new THREE.Mesh(sph, m); tip.scale.setScalar(0.3); tip.position.copy(b.position).add(new THREE.Vector3(-Math.sin(b.rotation.z) * 1, 1, 0)); cl.add(tip); }
+        if (i % 3 === 0) { // tube coral: open-mouthed tubes that flare at the top
+          const len = rnd(1, 2.2), tm = std([0xff6b9a, 0xa77bff, 0xff7a5c][k % 3]), b = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.15, len, 10, 1, true), tm); b.position.set(rnd(-0.8, 0.8), len / 2, rnd(-0.6, 0.6)); b.rotation.z = rnd(-0.4, 0.4); cl.add(b);
+          const top = new THREE.Vector3(-Math.sin(b.rotation.z) * len / 2, Math.cos(b.rotation.z) * len / 2, 0).add(b.position);
+          const lip = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.07, 6, 14), std(0xfff1d6)); lip.position.copy(top); lip.rotation.set(Math.PI / 2, 0, -b.rotation.z); cl.add(lip);
+          const hole = new THREE.Mesh(new THREE.CircleGeometry(0.22, 12), basic(0x3a1450)); hole.position.copy(top); hole.rotation.set(-Math.PI / 2, 0, 0); hole.rotation.x += 0; hole.rotateOnWorldAxis(new THREE.Vector3(0, 0, 1), b.rotation.z); cl.add(hole);
+        }
         else { const b = new THREE.Mesh(sph, m); b.scale.setScalar(rnd(0.5, 1.1)); b.position.set(rnd(-1, 1), rnd(0.2, 0.9), rnd(-0.8, 0.8)); cl.add(b); }
       }
       const side = i % 2 ? 1 : -1; cl.position.set(side * rnd(3, 30), 0, rnd(-34, -3)); cl.scale.setScalar(rnd(1, 2.2)); g.add(cl);

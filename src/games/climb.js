@@ -122,7 +122,7 @@ export class CloudClimb {
         }
       } else {
         // pulling down hauls you up; the hold stays in the hand
-        const hy = hand[L.grab].y, dy = clamp(L.lastY - hy, 0, 0.6 * S); L.lastY = hy;
+        const hy = hand[L.grab].y, raw = L.lastY - hy, dy = raw > 0.012 * S ? Math.min(raw, 0.6 * S) : 0; L.lastY = hy; // a still hand that only jitters does not climb
         H.x = hand[L.grab].x; H.y = hy; H.mesh.scale.setScalar(S);
         if (dy > 0) { L.climb += dy; L.pulled += dy; if (Math.random() < dy * 8) fx.dust?.({ x: L.x + rnd(-1, 1) * L.w * 0.4, y: ground + 0.1, z: -0.8 }); }
         if (L.pulled > 1.0 * S || hy < j.hipC.y + 0.1 * S) { // pulled through: let go, and the next hold appears for the other hand
