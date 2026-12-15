@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { EXTRAS } from './env-extras.js';
 import { MORE } from './env-more.js';
 import { sceneToon, inkGroup, TOON } from './toon.js';
+import { batchStatic } from './batch.js';
 
 const C = (h) => new THREE.Color(h);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -66,7 +67,13 @@ export class Environment {
     if (accent !== undefined) this.accent.set(accent);
     if (this.name === name) return;
     this.name = name; this.target = THEMES[name];
-    if (!this.groups[name]) { const g = new THREE.Group(); this.groups[name] = g; this.scene.add(g); const a = (this['build_' + name] ? this['build_' + name](g) : MORE[name].build(g, this)) || (() => {}), b = EXTRAS[name] ? EXTRAS[name](g, this) : null; this.updaters[name] = b ? (dt, t) => { a(dt, t); b(dt, t); } : a; inkGroup(g); }
+    if (!this.groups[name]) { const g = new THREE.Group(); this.groups[name] = g; this.scene.add(g); const a = (this['build_' + name] ? this['build_' + name](g) : MORE[name].build(g, this)) || (() => {}), b = EXTRAS[name] ? EXTRAS[name](g, this) : null; this.updaters[name] = b ? (dt, t) => { a(dt, t); b(dt, t); } : a; inkGroup(g);
+      // melt the pieces that never move into a few big meshes (see batch.js); ?batch=0 turns it off
+      if (!/[?&]batch=0/.test(location.search)) {
+        const acc = this.accent.clone(), bp = this.beatPulse, bt = this.beat;
+        this.batched = batchStatic(g, (dt, t, beat) => { this.beat = beat; this.beatPulse = Math.pow(1 - (beat % 1), 3); this.updaters[name](dt, t); }, () => this.accent.setRGB(Math.random(), Math.random(), Math.random()));
+        this.accent.copy(acc); this.beatPulse = bp; this.beat = bt;
+      } }
     for (const k in this.groups) this.groups[k].visible = k === name && !this.hidden;
     // snap colours on change (the screen wipe hides it)
     const T = this.target; this.u.uTop.value.set(T.top); this.u.uMid.value.set(T.mid); this.u.uBot.value.set(T.bot); this.u.uStars.value = T.stars;

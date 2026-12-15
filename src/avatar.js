@@ -3,6 +3,7 @@
 // that flutters behind them (a scarf, twin tails, long hair, goggle straps).
 import * as THREE from 'three';
 import { toonMat, inkMat, inked, shadeOf, tint, INK } from './toon.js';
+import { mergeRigid } from './batch.js';
 
 const UP = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(0, 0, 1);
 const tA = new THREE.Vector3(), tB = new THREE.Vector3(), tC = new THREE.Vector3();
@@ -246,6 +247,8 @@ export class Avatar {
     this.heat = 0; this.aura = new THREE.Group(); this.aura.visible = false; this.group.add(this.aura);
     const flare = (color, sc, z, op) => { const m = new THREE.Mesh(AURA, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false })); m.scale.setScalar(sc); m.position.z = z; this.aura.add(m); return m; };
     this.auraParts = [flare(INK, 1.07, -0.02, 0.9), flare(tint(H.accent, 0xffd23f, 0.35), 1, -0.01, 0.92), flare(0xfff3b0, 0.7, 0, 0.95)];
+    // the head and shoes are rigid clusters: draw each colour of them in one go (a phone pays per draw)
+    if (!/[?&]batch=0/.test(location.search)) for (const grp of [this.head, ...this.feet]) mergeRigid(grp, new Set([this.face]));
   }
 
   spike(mk, mat, base, dir, len, rad, flat = 1) {
@@ -435,5 +438,5 @@ export class Avatar {
     this.shadow.position.set(j.hipC.x, rig.floorY + 0.03, 0.15); this.shadow.scale.set(sw, sw * 0.62, 1); this.shadow.material.opacity = 0.34 / (1 + lift * 0.5);
   }
 
-  dispose() { this.group.removeFromParent(); for (const m of this.allMats) m.dispose(); this.ink.dispose(); this.inkThin.dispose(); this.faceMat.dispose(); for (const m of this.auraParts) m.material.dispose(); for (const r of this.ribbons) { r.mesh.geometry.dispose(); r.mesh.material.dispose(); } }
+  dispose() { this.group.removeFromParent(); this.group.traverse(o => { if (o.userData.merged) o.geometry.dispose(); }); for (const m of this.allMats) m.dispose(); this.ink.dispose(); this.inkThin.dispose(); this.faceMat.dispose(); for (const m of this.auraParts) m.material.dispose(); for (const r of this.ribbons) { r.mesh.geometry.dispose(); r.mesh.material.dispose(); } }
 }
