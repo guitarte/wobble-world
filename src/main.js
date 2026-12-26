@@ -5,9 +5,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ComicPass } from './comic.js';
 import { TOON } from './toon.js';
+import { loadHeroes } from './model.js';
 import { MARKUP } from './markup.js';
 import { Tracker, Rig, PLAYER_COLORS, PLAYER_CSS, PLAYER_NAMES } from './tracking.js';
 import { SimSource, buildSkeleton } from './sim.js';
@@ -73,15 +73,14 @@ class App {
     this.rootEl = $('ww'); this.rootEl.innerHTML = MARKUP;
     const canvas = $('c');
     this.lowFx = qs.get('fx') === 'low';
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.toneMapping = THREE.NeutralToneMapping; this.renderer.toneMappingExposure = 1.0;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
+    this.renderer.toneMapping = THREE.NoToneMapping; // every colour is chosen as it should appear
     // sharpness: start from what suited this device last time, and keep adjusting (see pace())
     this.prMax = +qs.get('pr') || Math.min(window.devicePixelRatio || 1, 1.75); this.prFloor = 0.75; this.prCeil = this.prMax; this.goodN = 0; this.lastStep = null;
     let saved = 0; try { saved = +localStorage.getItem('ww-pr') || 0; } catch (e) { /* fine */ }
     this.pixelRatio = qs.has('pr') || !saved ? this.prMax : THREE.MathUtils.clamp(saved, this.prFloor, this.prMax);
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 600); this.camera.position.set(0, 0, CAM_D);
-    const pm = new THREE.PMREMGenerator(this.renderer); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; this.scene.environmentIntensity = 0.38;
     this.env = new Environment(this.scene);
     this.root = new THREE.Group(); this.scene.add(this.root);       // game objects live here
     this.avatarRoot = new THREE.Group(); this.scene.add(this.avatarRoot);
@@ -98,18 +97,11 @@ class App {
     this.fpsAcc = 0; this.fpsN = 0; this.air = [0, 0, 0, 0]; this.ember = 0; this.awayT = 0; this.paused = false; this.awardQ = [];
     this.resetFeel();
 
-    this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
+    this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, stencilBuffer: true }));
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.38, 0.45, 1.0); this.composer.addPass(this.bloom);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.30, 0.55, 1.0); this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
     this.comic = new ComicPass(); this.composer.addPass(this.comic);
-    // The scene's depth, for the comic pass to push the background back. The scene is drawn into
-    // the composer's second target, and nothing after it writes depth there (see comic.js).
-    if (qs.get('depth') !== '0') {
-      const dt = new THREE.DepthTexture(4, 4); dt.type = THREE.UnsignedIntType; this.composer.renderTarget2.depthTexture = dt;
-      this.comic.uniforms.tDepth.value = dt; this.comic.uniforms.uDepthOn.value = 1;
-    }
-
     this.tracker.onJoin = (p) => this.onJoin(p); this.tracker.onLeave = (p) => this.onLeave(p);
     window.addEventListener('resize', () => this.resize()); this.resize();
     window.addEventListener('pointermove', (e) => this.pointer(e)); window.addEventListener('pointerdown', (e) => this.pointer(e));
@@ -196,7 +188,7 @@ class App {
     on = !!on && (this.tracker.mode === 'camera' || qs.has('ar')); if (this.ar === on) return; this.ar = on;
     if (this.tracker.mode === 'camera') { this.tracker.setFit(!on); this.tracker.maxSide = on ? 1280 : 720; }
     this.mirror.set(on); this.avatarRoot.visible = !on; this.env.hidden = on; this.rootEl.classList.toggle('ar', on);
-    this.bloom.strength = on ? 0.22 : 0.38; this.comic.uniforms.uInk.value = on ? 0.7 : 1; if (this.comic.uniforms.tDepth.value) this.comic.uniforms.uDepthOn.value = on ? 0 : 1;
+    this.bloom.strength = on ? 0.2 : 0.30;
     if (!on) this.ws = 1;
   }
   // Where the ground is, and how far to each side players can reach. Games size and place
@@ -646,7 +638,7 @@ class App {
     if (this.noRender) return;
     // the colour plates sit almost square, and slip apart when something hits hard
     const cu = this.comic.uniforms; cu.uFlash.value = this.fx.flashAmt; cu.uImpact.value = this.fx.impactAmt > 0.3 ? 1 : 0;
-    cu.uSlip.value = (this.ar ? 0.15 : 0.32) + Math.min(1.2, this.fx.shakeAmt) * 2.6;
+    cu.uSlip.value = Math.max(0, Math.min(1.2, this.fx.shakeAmt) - 0.05) * 3;
     if (this.lowFx) this.renderer.render(this.scene, this.camera); else this.composer.render(dt);
     this.photos.take(); // while the picture is still on the canvas
 
@@ -669,4 +661,4 @@ class App {
   }
 }
 
-new App();
+loadHeroes().then(() => new App(), (e) => { console.error(e); document.getElementById('ww').textContent = 'Wobble World could not load. Check the connection and refresh the page.'; });
