@@ -295,6 +295,7 @@ class Strand {
 const SIDE = ['L', 'R'];
 const tA = new V3(), tB = new V3(), X = new V3(), Y = new V3(), Z = new V3(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), M4 = new THREE.Matrix4(), WZ = new V3(0, 0, 1);
 export class Avatar {
+  static aloft = 0; // 1 when the ground has dropped out of sight and there is nothing to throw a shadow on
   constructor(hero) {
     this.group = new THREE.Group(); const H = this.hero = hero, cut = cutOf(H);
     const geo = heroGeometry(cut, H.hairStyle); this.geo = geo;
@@ -453,7 +454,7 @@ export class Avatar {
       cap(0, P.hip, P.chest); cap(1, tA.set(hx, hy, 0), tA); let n = 2; for (const s of SIDE) { cap(n++, P['sh' + s], P['el' + s]); cap(n++, P['el' + s], P['wr' + s]); } for (const s of SIDE) { cap(n++, P['hip' + s], P['kn' + s]); cap(n++, P['kn' + s], P['an' + s]); }
       U.uS.value = Sg; U.uT.value = Math.floor(t * 12) / 12; U.uGrow.value = Math.min(1, this.heat); this.blaze = Math.max(0, (this.blaze ?? 1.7) - dt); U.uFull.value = smooth(this.blaze, 0, 0.45); U.uBox.value.set((lo.x - 0.8) * Sg, (lo.y - 0.5) * Sg, (hi.x - lo.x + 1.6) * Sg, (hi.y - lo.y + 2.7) * Sg); this.aura.position.z = -0.75 * S;
     }
-    const lift = Math.max(0, Math.min(j.anL.y, j.anR.y) - rig.floorY); this.shadowM.uniforms.uFloor.value = rig.floorY; this.shadowM.uniforms.uA.value = 0.36 / (1 + lift * 0.3);
+    const lift = Math.max(0, Math.min(j.anL.y, j.anR.y) - rig.floorY); this.shadowM.uniforms.uFloor.value = rig.floorY; this.shadowM.uniforms.uA.value = 0.36 / (1 + lift * 0.3) * Math.max(0, 1 - Avatar.aloft);
     this.mirA.visible = this.mirB.visible = LOOK.uGloss.value > 0.01; const cu = this.contact.material.uniforms; cu.uS.value = S * sc; for (let i = 0; i < 2; i++) { const a = P['an' + SIDE[i]], up2 = clamp((j['an' + SIDE[i]].y - rig.floorY) / S - 0.12, 0, 1); cu.uFt.value[i].set(this.group.position.x + a.x * sc * lx, 0, a.z * sc, 0.86 * (1 - smooth(up2, 0, 0.45))); }
   }
 

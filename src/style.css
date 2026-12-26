@@ -145,6 +145,7 @@ html, body { margin: 0; height: 100%; background: var(--ink); overflow: hidden; 
 #banner > div { display: inline-block; transform: rotate(-3deg) skewX(-6deg); padding: 0 .3em; }
 #banner small { display: table; margin: .5em auto 0; font-family: 'Fredoka', sans-serif; letter-spacing: 0; font-size: .22em; font-weight: 600; color: var(--ink); background: var(--paper); border: calc(var(--u) * 0.035) solid var(--ink); box-shadow: calc(var(--u) * 0.05) calc(var(--u) * 0.05) 0 var(--ink); padding: .25em .9em; text-shadow: none; transform: rotate(1deg); line-height: 1.2; }
 #banner.low { top: 52%; font-size: calc(var(--u) * 1.05); } /* menu prompts sit below the buttons */
+#banner.low.knee { top: 66%; font-size: calc(var(--u) * .9); } /* on the scoreboard, below everyone's faces */
 #banner.said { top: 12%; font-size: calc(var(--u) * 1.02); }
 /* dance calls: in the clear band over everybody's heads, beside the coach */
 #banner.call { left: 12.5%; right: 54%; top: 15%; font-size: calc(var(--u) * .74); }

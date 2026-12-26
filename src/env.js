@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { LOOK } from './look.js';
 import { PaintedSet, Clouds, makeSky, fetchAhead, FL } from './world.js';
 import { WORLDS } from './worlds.js';
+import { Avatar } from './avatar.js';
 
 export class Environment {
   constructor(scene) {
@@ -38,7 +39,7 @@ export class Environment {
     g.visible = this.backdrop.visible = !this.hidden; if (this.hidden) return; // mirror mode shows the real room instead
     g.position.y = this.floorY - FL - this.sink; this.clouds.u.uDrop.value = this.sink * 0.004;
     this.beat = beat; const bk = beat % 1; this.beatPulse = Math.min(1, 0.34 + bk * 6) * Math.pow(1 - bk, 2.4); // lights swell over a few frames, then fade
-     const P = this.sets[this.name], B = WORLDS[this.name]?.beat; P.pulse.value = B ? B[0] + B[1] * this.beatPulse : 0; P.accent.value.copy(this.accent);
+     const P = this.sets[this.name], B = WORLDS[this.name]?.beat; P.sunk.value = Avatar.aloft = Math.min(1, this.sink / 3); P.pulse.value = B ? B[0] + B[1] * this.beatPulse : 0; P.accent.value.copy(this.accent);
     P.update(dt); this.clouds.update(dt); this.updaters[this.name](dt, t);
   }
 }

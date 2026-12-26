@@ -88,7 +88,7 @@ export class CloudClimb {
   nextHold(p, L) {
     const gold = L.holds > 2 && Math.random() < 0.16;
     const mesh = makeHold(gold); this.app.root.add(mesh); mesh.scale.setScalar(0.01);
-    L.hold = { mesh, gold, grown: 0, x: 0, y: 0 }; L.grab = -1; L.pulled = 0; L.holds++;
+    L.hold = { mesh, gold, grown: 0, x: 0, y: 0 }; L.grab = -1; L.pulled = L.still = 0; L.holds++;
   }
   metresOf(L, S) { return L.climb / S * 0.6; }
 
@@ -133,7 +133,8 @@ export class CloudClimb {
         const hy = hand[L.grab].y, raw = L.lastY - hy, dy = raw > 0.012 * S ? Math.min(raw, 0.6 * S) : 0; L.lastY = hy; // a still hand that only jitters does not climb
         H.x = hand[L.grab].x; H.y = hy; H.mesh.scale.setScalar(S);
         if (dy > 0) { L.climb += dy; L.pulled += dy; if (Math.random() < dy * 8) fx.dust?.({ x: L.x + rnd(-1, 1) * L.w * 0.4, y: ground + 0.1, z: -0.8 }); }
-        if (L.pulled > 1.0 * S || hy < j.hipC.y + 0.1 * S) { // pulled through: let go, and the next hold appears for the other hand
+        L.still = dy > 0 ? 0 : (L.still || 0) + dt; const spent = L.still > 0.4 && (L.pulled > 0.3 * S || L.still > 1.2); // an arm that has stopped partway is done too, or the climb would hang there
+        if (L.pulled > 1.0 * S || hy < j.hipC.y + 0.1 * S || spent) { // pulled through: let go, and the next hold appears for the other hand
           H.mesh.removeFromParent(); fx.burst({ x: H.x, y: H.y, z: 0.4 }, { count: 6, colors: [H.mesh.userData.color, 0xffffff], speed: 3, size: 0.15 });
           L.side = 1 - L.side; this.nextHold(p, L); audio.tick();
         }
@@ -203,7 +204,7 @@ export class CloudClimb {
     const up = [170, 0], down = [35, 60], rest = [20, 10];
     // reach with the hand whose turn it is, then pull it down; dodge drops by stepping aside
     const drop = this.drops.find(d => d.slot === p.slot && Math.abs(d.x - p.j.head.x) < 0.8 * p.rig.S);
-    const x = drop ? bot.x + (drop.x > p.j.head.x ? -1.4 : 1.4) : bot.x;
+    const x = bot.home + (drop ? (drop.x > p.j.head.x ? -1.4 : 1.4) : 0);
     const slow = Math.sin(t * 3.2 + i * 1.7) > 0.1, want = L.grab < 0 ? (slow ? up : rest) : down, arms = L.side ? [rest, want] : [want, rest];
     return { x, arms };
   }

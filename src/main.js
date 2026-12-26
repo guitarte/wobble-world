@@ -496,7 +496,7 @@ class App {
   }
   toResults() {
     this.phase = 'results'; this.phaseT = 0; this.audio.setMuffle(false);
-    this.avatarRoot.scale.setScalar(1); this.avatarRoot.position.set(0, 0, 0); for (const a of this.avatars) if (a) a.size = 1; // heroes a game shrank are full size again for the results
+    this.avatarRoot.scale.setScalar(1); this.avatarRoot.position.set(0, 0, 0); this.env.sink = 0; for (const a of this.avatars) if (a) a.size = 0.88; // back on the ground, and just small enough to clear the scoreboard
     const G = this.game.constructor; const custom = this.game.results?.() || {};
     const slots = [...this.seen].sort((a, b) => this.scores[b] - this.scores[a]);
     const rows = custom.rows || slots.map(s => ({ name: PLAYER_NAMES[s], css: PLAYER_CSS[s], score: this.scores[s], slot: s }));
@@ -508,9 +508,9 @@ class App {
     this.clearStage();
     let note = custom.note;
     const before = totalStars(), daily = recordDaily(G.id, GAMES.map(g => g.id), stars), jar = recordStars(G.id, stars, before);
-    if (daily) { const id = this.resultsId = (this.resultsId || 0) + 1; setTimeout(() => { if (this.phase === 'results' && this.resultsId === id) { this.hud.banner('Daily pick done!', '#7cf05a', 1.8, 'Bonus star in the jar', 'low'); this.audio.star(2); } }, 2700); }
+    if (daily) { const id = this.resultsId = (this.resultsId || 0) + 1; setTimeout(() => { if (this.phase === 'results' && this.resultsId === id) { this.hud.banner('Daily pick done!', '#7cf05a', 1.8, 'Bonus star in the jar', 'low knee'); this.audio.star(2); } }, 2700); }
     if (!note && jar.gained > 0) { const nx = nextUnlock(); note = `<span class="jar">★ +${jar.gained}</span> Star jar ${jar.after}${nx ? ` · ${nx.name} at ${nx.need}` : ' · everything unlocked!'}`; }
-    if (jar.opened.length) { const u = jar.opened[jar.opened.length - 1], id = daily ? this.resultsId : (this.resultsId = (this.resultsId || 0) + 1); setTimeout(() => { if (this.phase !== 'results' || this.resultsId !== id) return; this.hud.banner(`${u.name} unlocked!`, '#ffd23f', 2.4, 'Find it in Make your hero', 'low'); this.audio.fanfare(); this.fx.confetti({ x: 0, y: 2 }, 90); this.cam.punch(0.2); }, daily ? 4800 : 3400); }
+    if (jar.opened.length) { const u = jar.opened[jar.opened.length - 1], id = daily ? this.resultsId : (this.resultsId = (this.resultsId || 0) + 1); setTimeout(() => { if (this.phase !== 'results' || this.resultsId !== id) return; this.hud.banner(`${u.name} unlocked!`, '#ffd23f', 2.4, 'Find it in Make your hero', 'low knee'); this.audio.fanfare(); this.fx.confetti({ x: 0, y: 2 }, 90); this.cam.punch(0.2); }, daily ? 4800 : 3400); }
     if (this.party) { // cup points for this round go under the scores
       const got = this.party.record(G, slots, this.scores); this.party.keepPhotos(G, this.photos.shots);
       const cup = slots.map(s => `<b style="color:${PLAYER_CSS[s]}">${PLAYER_NAMES[s]}</b> +${got[s].p}`).join(' · ');

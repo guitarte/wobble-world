@@ -37,7 +37,7 @@ export const SKY = -100, FAR = -90, BEHIND = -80, MID = -70;
 
 export class PaintedSet {
   constructor(name, o = {}) {
-    this.name = name; this.group = new THREE.Group(); this.mats = []; this.ready = false; this.pulse = { value: 0 }; this.fade = { value: 0 }; this.sway = { value: o.sway ?? 1 }; this.accent = { value: new THREE.Color(1, 1, 1) }; this.accentAmt = { value: o.accent ?? 0 }; this.guide0 = { value: DARK };
+    this.name = name; this.group = new THREE.Group(); this.mats = []; this.ready = false; this.pulse = { value: 0 }; this.fade = { value: 0 }; this.sway = { value: o.sway ?? 1 }; this.accent = { value: new THREE.Color(1, 1, 1) }; this.accentAmt = { value: o.accent ?? 0 }; this.guide0 = { value: DARK }; this.sunk = { value: 0 };
     const wall = o.wall ?? -30, W = 90;
     // floor running into a wall, in one sheet
     const far = new THREE.BufferGeometry(); far.setAttribute('position', new THREE.Float32BufferAttribute([-W, FL, 12.5, W, FL, 12.5, W, FL, wall, -W, FL, wall, W, 70, wall, -W, 70, wall], 3)); far.setIndex([0, 1, 2, 0, 2, 3, 3, 2, 4, 3, 4, 5]);
@@ -46,9 +46,9 @@ export class PaintedSet {
   }
   add(k, geo, order, o) {
     const m = new THREE.ShaderMaterial({ ...UNDER, side: THREE.DoubleSide, fog: false,
-      uniforms: { tA: { value: DARK }, tG: { value: DARK }, uTime: LOOK.uTime, uWind: LOOK.uWind, uSway: this.sway, uPulse: this.pulse, uFade: this.fade, uAcc: this.accent, uAccA: this.accentAmt, uTint: { value: new THREE.Color(1, 1, 1) } }, defines: k === 0 && o.caustics ? { CAUSTICS: 1 } : {},
+      uniforms: { tA: { value: DARK }, tG: { value: DARK }, uTime: LOOK.uTime, uWind: LOOK.uWind, uSway: this.sway, uPulse: this.pulse, uFade: this.fade, uAcc: this.accent, uAccA: this.accentAmt, uTint: { value: new THREE.Color(1, 1, 1) }, uSunk: this.sunk }, defines: k === 0 && o.caustics ? { CAUSTICS: 1 } : {},
       vertexShader: SET_VS,
-      fragmentShader: `uniform sampler2D tA, tG; uniform float uTime, uWind, uSway, uPulse, uFade, uAccA; uniform vec3 uTint, uAcc; varying vec3 vP; ${TO_LIN}
+      fragmentShader: `uniform sampler2D tA, tG; uniform float uTime, uWind, uSway, uPulse, uFade, uAccA, uSunk; uniform vec3 uTint, uAcc; varying vec3 vP; ${TO_LIN}
         #define FLOOR (${FL.toFixed(2)})
         void main(){
           float d = ${EYE.toFixed(1)} - vP.z; vec2 q = vP.xy / (d * vec2(${TX.toFixed(6)}, ${TY.toFixed(6)})); vec2 uv = vec2(0.5 + 0.5 * q.x, 0.5 - 0.5 * q.y);
@@ -70,7 +70,8 @@ export class PaintedSet {
           { vec2 q = vP.xz * 0.42; float T = uTime * 0.34; float w = 1.0; for (int i = 0; i < 2; i++) { vec2 r = q * (1.0 + float(i) * 0.55) + vec2(T * 0.6, -T * 0.4) * (float(i) * 2.0 - 1.0); r += 0.55 * sin(r.yx * 1.7 + T * 2.0 + float(i) * 2.0) + 0.22 * sin(r.yx * 4.1 - T * 2.6); vec2 f = abs(fract(r) - 0.5); w = min(w, length(vec2(sin(r.x * 3.1416), sin(r.y * 3.1416))) * 0.8 + 0.2 * (f.x + f.y)); }
             float fl = step(vP.y, FLOOR + 0.02) * smoothstep(-26.0, -8.0, vP.z) * (1.0 - max(g.g, g.r)); float fw = fwidth(w) + 0.015; col += col * vec3(0.55, 0.62, 0.50) * smoothstep(0.20 + fw, 0.16 - fw, w) * fl + col * 0.16 * smoothstep(0.52, 0.2, w) * fl; }
           #endif
-          float a = c.a * uFade; gl_FragColor = vec4(col * a, a);
+          float a = c.a * uFade * mix(1.0, smoothstep(0.0, 0.10, uv.y), uSunk); // climbing out of the top of the picture finds open sky, not its mirror image
+          gl_FragColor = vec4(col * a, a);
           #include <colorspace_fragment>
         }` });
     const mesh = new THREE.Mesh(geo, m); mesh.renderOrder = order; mesh.frustumCulled = false; mesh.visible = false; mesh.userData.noInk = true; this.group.add(mesh); this.mats.push({ k, m, mesh });
