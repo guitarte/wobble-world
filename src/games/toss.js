@@ -74,16 +74,18 @@ export class TossFair {
     if (app.ar) { // in mirror mode the rails float in your room, with no booth hiding it
       for (const r of ROWS) { const rail = inked(rbox(26, 0.26, 0.4, 0.08), sceneToon(0xfff1d6), INKS); rail.position.set(0, app.ground + r.y - 0.25, r.z + 0.1); this.stage.add(rail); }
     } else {
-      wave('hillB', WAVE(5, 1.5, 2.5, false), 0x4fae6a, null, ROWS[1].y - 0.2, ROWS[1].z - 1.2, 0);
-      wave('hillA', WAVE(7, 0.75, 2.4, false), 0x7fd05c, 0x4fae6a, ROWS[1].y - 0.35, ROWS[1].z + 0.35, 0.0);
-      wave('waveB', WAVE(11, 0.55, 0.9, true), 0x2f8fe8, 0xe8f8ff, ROWS[0].y - 0.05, ROWS[0].z - 0.5, 0.45);
-      wave('waveA', WAVE(10, 0.55, 0.5, true), 0x4fb8ff, 0xe8f8ff, ROWS[0].y - 0.42, ROWS[0].z + 0.45, -0.6);
+      wave('hillB', WAVE(5, 1.5, 2.5, false), 0x6f8c58, null, ROWS[1].y - 0.2, ROWS[1].z - 1.2, 0);
+      wave('hillA', WAVE(7, 0.75, 2.4, false), 0xa9b45a, 0x6f8c58, ROWS[1].y - 0.35, ROWS[1].z + 0.35, 0.0);
+      wave('waveB', WAVE(11, 0.55, 0.9, true), 0x4a63c4, 0xffe6d6, ROWS[0].y - 0.05, ROWS[0].z - 0.5, 0.45);
+      wave('waveA', WAVE(10, 0.55, 0.5, true), 0x7d92e6, 0xffe6d6, ROWS[0].y - 0.42, ROWS[0].z + 0.45, -0.6);
       // the counter in front, with its cloth skirt
       const z = ROWS[0].z + 1.0, top = inked(rbox(25, 0.22, 0.9, 0.07), sceneToon(0xc98a52), INKS); top.position.set(0, app.ground + 0.72, z); this.stage.add(top);
-      const t = cloth().clone(); t.needsUpdate = true; t.repeat.set(10, 1); const skirt = new THREE.Mesh(new THREE.PlaneGeometry(24.4, 0.64), new THREE.MeshBasicMaterial({ map: t })); skirt.position.set(0, app.ground + 0.32, z + 0.3); this.stage.add(skirt);
+      const t = cloth().clone(); t.needsUpdate = true; t.repeat.set(10, 1); const skirt = new THREE.Mesh(new THREE.PlaneGeometry(24.4, 0.64), new THREE.MeshBasicMaterial({ map: t, color: 0xf2cfc0 })); skirt.position.set(0, app.ground + 0.32, z + 0.3); this.stage.add(skirt);
+      // its shadow on the ground, darkest right under the cloth
+      const sg0 = new THREE.PlaneGeometry(27, 1.7); sg0.rotateX(-Math.PI / 2); const shade = new THREE.Mesh(sg0, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 vU; void main(){ float a = vU.y * smoothstep(0.0, 0.06, vU.x) * smoothstep(1.0, 0.94, vU.x); gl_FragColor = vec4(0.10, 0.02, 0.12, 0.62 * a * a); }' })); shade.position.set(0, app.ground + 0.02, z + 1.12); shade.renderOrder = -3; this.stage.add(shade);
       // barber-pole posts and a scalloped awning
       for (const sg of [-1, 1]) { const post = inked(GEO.cyl, sceneToon(0xfff3dc), INKS); post.scale.set(0.24, 13, 0.24); post.position.set(sg * 10.9, app.ground + 6.45, z); this.stage.add(post); for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(GEO.cyl, sceneToon(0xe8384f)); b.scale.set(0.25, 0.55, 0.25); b.position.set(sg * 10.9, app.ground + 0.6 + i * 1.3, z); this.stage.add(b); } }
-      const a = awning().clone(); a.needsUpdate = true; a.repeat.set(3, 1); const roof = new THREE.Mesh(new THREE.PlaneGeometry(24, 2.0), new THREE.MeshBasicMaterial({ map: a, transparent: true })); roof.position.set(0, 6.3, z + 0.35); this.stage.add(roof); this.roof = roof;
+      const a = awning().clone(); a.needsUpdate = true; a.repeat.set(3, 1); const roof = new THREE.Mesh(new THREE.PlaneGeometry(24, 2.0), new THREE.MeshBasicMaterial({ map: a, transparent: true, color: 0xf2cfc0 })); roof.position.set(0, 6.3, z + 0.35); this.stage.add(roof); this.roof = roof;
     }
   }
   start() { this.app.hud.setTimer(this.time); this.app.hud.setStatus('Swing to throw!'); }

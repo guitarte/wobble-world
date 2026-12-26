@@ -47,7 +47,7 @@ Every game ends with a double-points finale, and every game has its own original
 
 - **A living camera.** The stage never moves, so bodies and buttons always line up, but the camera swings gently around it as players move, which slides the world behind them and gives the picture depth. It punches in on big hits, nods on the beat in the dance games, swoops in as a game opens and eases toward the winners at the end.
 - **Heroes that react.** Their eyes follow whatever matters in the game (the nearest jelly, the ball, Coach Dot), they breathe, and they squash and kick up dust when they land a jump.
-- **On fire.** Keep scoring without a slip and a hero catches fire: a jagged power flare behind them, embers off their hands and a burning score chip. A penalty puts it out. It is only for show and does not change the score.
+- **On fire.** Keep scoring without a slip and a hero catches fire: a blaze goes up behind them, then single licks of flame climb off their hair and shoulders in their own colour, with embers off their hands and a burning score chip. Bursts, rings and flames always stay behind the players, so nothing hides a face. A penalty puts it out. It is only for show and does not change the score.
 - **Big hits.** The misprinted colour edges sit almost square and slip apart only when something hits hard, and the biggest moments get a one-frame ink-and-paper impact frame.
 - **The finish.** When a round ends everything stops dead for a breath with a whistle and a banner, then the scoreboard counts up, the stars slam in one at a time, and every player gets an award for something they did more of than anyone else (fastest hands, jumping bean, always on the move and so on). The leader wears a crown on their score chip during the round.
 - **Sound in stereo.** Effects come from the side of the room they happen on, the busiest ones never sound quite the same twice, the music is spread left and right and pumps with the kick drum, each world has its own quiet backdrop (birds, bubbles, wind), and the last ten seconds of a round tick.
@@ -107,6 +107,15 @@ Handy URL options: `?sim=2` starts with two pretend players (no camera), `?game=
 Built with Three.js for rendering, MediaPipe Pose Landmarker for body tracking (the model and runtime are bundled in `public/`), and the Web Audio API for all music and sound, which is synthesized live.
 
 Testing without a camera: with the preview server running (`npm run build && npx vite preview --port 4173 --strictPort`), `node tools/play.cjs <game>` fast-forwards a whole game with pretend players and prints scores and errors, `node tools/until.cjs` fast-forwards to a chosen moment and takes a picture, and `node tools/listen.cjs` starts the sound and reports loudness, stereo spread and peaks.
+
+### How the pictures are made
+
+Everything on screen is original and built from code in `tools/art/`. Nothing is downloaded or traced.
+
+- **Heroes.** `python3 tools/art/heroes.py` sculpts every body part and hairstyle as a smooth solid, turns it into a light mesh and writes `src/assets/heroes.bin` (about 8 seconds). `src/avatar.js` puts the parts on a skeleton and draws them in flat light with ink lines. Shadow shapes come from simple forms under the detail, so they stay clean when a hero moves.
+- **Worlds.** `python3 tools/art/worlds.py <world> <scale> <samples> <folder>` models a world with Blender's Python module (`pip install bpy`), paints it as a far and a near layer with a guide that says which parts are leaves, water and lamps, and `tools/art/pack.py` packs them into `src/assets/worlds/`. `src/world.js` stands the two layers up in the scene, sways the leaves, moves the water and lights the lamps on the beat.
+- **Game cards.** With the dev server running, `node tools/art/cards.cjs [ids]` poses the heroes with each game's own props, and `python3 tools/art/cards.py` packs the pictures into `src/assets/cards/`. Run it again after changing a hero or a prop.
+- **Preview.** `npm run build && node tools/make-preview.mjs preview.html` packs the whole game into one file, without the camera.
 
 ### How several players are tracked
 

@@ -1,7 +1,7 @@
 // The prop shop: sculpted shapes, drawn faces and crisp marker rings shared by the games.
 // Shapes are pulled out of a sphere to meet a distance field, once, then kept.
 import * as THREE from 'three';
-import { inked, toonMat, INK } from './toon.js';
+import { inked, inkRound, toonMat, INK } from './toon.js';
 import { LOOK } from './look.js';
 
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
@@ -79,7 +79,7 @@ export function rbox(w, h, d, r = 0.08, seg = 3) {
   });
 }
 // a flat drawing cut out of board, with a bevelled edge
-export const cutout = (key, shape, depth = 0.12, bevel = 0.03) => cached('cut' + key, () => { const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 24 }); g.translate(0, 0, -depth / 2); return g; });
+export const cutout = (key, shape, depth = 0.12, bevel = 0.03) => cached('cut' + key, () => { const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 24 }); g.translate(0, 0, -depth / 2); return inkRound(g); });
 
 // ---- faces, drawn in ink like the heroes' own
 const FACES = new Map();

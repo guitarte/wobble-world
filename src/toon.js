@@ -80,9 +80,17 @@ export function inkMat(thick = 0.035, color = INK, wave = false) {
   });
 }
 // A mesh with its ink outline attached.
+// A shape with hard corners needs a line that stays in one piece round them: the same points, pushed out along the
+// average of the faces that meet there.
+export function inkRound(geo) {
+  const g = geo.clone(), p = g.attributes.position, n = g.attributes.normal, S = new Map(), key = (i) => Math.round(p.getX(i) * 2e3) + ',' + Math.round(p.getY(i) * 2e3) + ',' + Math.round(p.getZ(i) * 2e3);
+  for (let i = 0; i < p.count; i++) { const k = key(i), v = S.get(k) || S.set(k, new THREE.Vector3()).get(k); v.x += n.getX(i); v.y += n.getY(i); v.z += n.getZ(i); }
+  for (const v of S.values()) v.normalize(); for (let i = 0; i < p.count; i++) { const v = S.get(key(i)); n.setXYZ(i, v.x, v.y, v.z); }
+  geo.userData.ink = g; return geo;
+}
 export function inked(geo, mat, ink) {
   const m = new THREE.Mesh(geo, mat);
-  if (ink) { const h = new THREE.Mesh(geo, ink); h.matrixAutoUpdate = false; m.add(h); m.userData.hull = h; }
+  if (ink) { const h = new THREE.Mesh(geo.userData.ink || geo, ink); h.matrixAutoUpdate = false; m.add(h); m.userData.hull = h; }
   return m;
 }
 export const SHARED_INK = inkMat(0.034);

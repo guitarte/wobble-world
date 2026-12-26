@@ -543,7 +543,7 @@ class App {
   frame(fakeNow) {
     const now = fakeNow ?? performance.now(); const dt = Math.min(0.05, (now - this.last) / 1000); this.frames = (this.frames || 0) + 1; this.last = now; this.t += dt; const t = this.t;
     this.aimPointer(); this.sim?.update(now, dt, t);
-    const sq = this.phase === 'results' ? 0.34 : this.game && ['play', 'count', 'intro'].includes(this.phase) ? this.game.constructor.squeeze || 0 : 0; for (const p of this.tracker.players) if (p) { const r = p.rig; r.squeeze = (r.squeeze || 0) + (sq - (r.squeeze || 0)) * Math.min(1, dt * 2); if (r.squeeze < 0.002 && !sq) r.squeeze = 0; }
+    const sq = ['menu', 'genre', 'cup', 'results'].includes(this.phase) ? 0.32 : this.game && ['play', 'count', 'intro'].includes(this.phase) ? this.game.constructor.squeeze || 0 : 0; for (const p of this.tracker.players) if (p) { const r = p.rig, to = this.sim && p.slot === 0 && this.hud.buttons.some(b => !b.quiet) ? 0 : sq; r.squeeze = (r.squeeze || 0) + (to - (r.squeeze || 0)) * Math.min(1, dt * 2); if (r.squeeze < 0.002 && !to) r.squeeze = 0; }
     this.tracker.update(now, dt);
     const players = this.players;
     let fy = 0, size = 0; const playing = this.phase === 'play' || this.phase === 'finish';

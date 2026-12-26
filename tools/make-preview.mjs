@@ -1,14 +1,19 @@
-// Packs the production build into one self-contained HTML fragment for an
-// embedded preview (no camera there, so the tracking runtime is left out).
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+// Packs the production build into one self-contained HTML page for an embedded preview (no camera there, so
+// the tracking runtime is left out). Pictures and hero parts travel inside the page.
+import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 const css = readFileSync('dist/index.css', 'utf8');
 const js = readFileSync('dist/app.js', 'utf8').replace(/<\/script/gi, '<\\/script');
+const b64 = (f) => readFileSync(f).toString('base64'), art = {};
+for (const [dir, tag] of [['src/assets/worlds', ''], ['src/assets/cards', 'card-']]) for (const f of readdirSync(dir)) if (f.endsWith('.webp')) art[tag + f.slice(0, -5)] = 'data:image/webp;base64,' + b64(`${dir}/${f}`);
 const out = process.argv[2] || 'dist-preview/wobble-world.html';
-mkdirSync(out.replace(/\/[^/]*$/, ''), { recursive: true });
-writeFileSync(out, `<title>Wobble World</title>
+mkdirSync(out.replace(/\/[^/]*$/, '') || '.', { recursive: true });
+const page = `<!DOCTYPE html>
+<title>Wobble World</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>${css}</style>
 <div id="ww"></div>
+<script>globalThis.__WW_HEROES = '${b64('src/assets/heroes.bin')}'; globalThis.__WW_ART = ${JSON.stringify(art)};</script>
 <script type="module">${js}</script>
-`);
-console.log(out, (css.length + js.length) / 1e6, 'MB');
+`;
+writeFileSync(out, page);
+console.log(out, (page.length / 1e6).toFixed(1), 'MB');
