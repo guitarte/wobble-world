@@ -80,7 +80,7 @@ export class HUD {
   setAward(slot, text) { const t = this.tags[slot], s = t.querySelector('small'); s.textContent = text || ''; t.classList.remove('awarded'); if (text) { void t.offsetWidth; t.classList.add('awarded'); } }
 
   // ----- a strip down the left edge: move pictures in the dance games
-  side(html, color) { if (this.sideHtml !== html) { this.sideHtml = html; this.sideEl.innerHTML = html; this.sideOn = -1; } if (color) this.sideEl.style.setProperty('--ac', color); this.sideEl.classList.toggle('on', !!html); }
+  side(html, color, right = false) { this.sideEl.classList.toggle('right', right); if (this.sideHtml !== html) { this.sideHtml = html; this.sideEl.innerHTML = html; this.sideOn = -1; } if (color) this.sideEl.style.setProperty('--ac', color); this.sideEl.classList.toggle('on', !!html); }
   sideActive(i) { if (this.sideOn === i) return; this.sideOn = i; this.sideEl.querySelectorAll('.pic').forEach((e, k) => e.classList.toggle('on', k === i)); }
 
   // ----- big moments
@@ -145,8 +145,8 @@ export class HUD {
     this.tags.forEach((t, i) => {
       const p = this.app.players.find(q => q.slot === i); t.classList.toggle('on', !!p && tagsOn); t.classList.toggle('win', (ph === 'results' || ph === 'podium') && !!this.app.winSlots?.includes(i)); if (!p) return;
       // through the camera, so a tag stays under its hero while the camera swings and pushes in
-      const a = this.app, at = a.cam.toStage(p.rig.j.hipC.x, p.rig.floorY - 0.32, 0, a.w / 2 / a.u, a.h / 2 / a.u, this.tagAt), y = Math.max(-4.12, at.y);
-      t.style.transform = `translate(-50%, -50%) translate(calc(${Math.max(-7.4, Math.min(7.4, at.x)).toFixed(3)} * var(--u)), calc(${(-y).toFixed(3)} * var(--u))) rotate(${i % 2 ? 3 : -3}deg)`;
+      const a = this.app, at = a.cam.toStage(p.rig.j.hipC.x, p.rig.floorY - 0.5, 0, a.w / 2 / a.u, a.h / 2 / a.u, this.tagAt), y = Math.max(-4.26, at.y);
+      t.style.transform = `translate(-50%, -50%) translate(calc(${Math.max(-7.4, Math.min(7.4, at.x)).toFixed(3)} * var(--u)), calc(${(-y).toFixed(3)} * var(--u))) rotate(${i % 2 ? 1.5 : -1.5}deg)`;
     });
     for (const c of this.cursors) { if (!c.dataset.live) c.classList.remove('on'); delete c.dataset.live; }
     // nothing sits above a menu button, so a hand stretched higher than its top edge still counts

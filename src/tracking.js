@@ -81,7 +81,8 @@ export class Rig {
   solve(dt) {
     const p = this.pts, j = this.j;
     for (const n of JOINTS) this.prev[n].copy(j[n]);
-    const set = (name, i) => j[name].set(p[i].x, p[i].y, 0);
+    const dx = this.squeeze ? (p[L.hipL].x + p[L.hipR].x) / 2 * -this.squeeze : 0; // dance games bring everybody in from the wings, clear of the move cards
+    const set = (name, i) => j[name].set(p[i].x + dx, p[i].y, 0);
     set('nose', L.nose); set('earL', L.earL); set('earR', L.earR);
     set('shL', L.shL); set('shR', L.shR); set('elL', L.elL); set('elR', L.elR);
     set('wrL', L.wrL); set('wrR', L.wrR); set('hipL', L.hipL); set('hipR', L.hipR);
@@ -160,7 +161,7 @@ export class Rig {
   cursorY(h) { const y = this.hands[h].y, sh = this.j.chest.y; return y <= sh ? y : Math.min(3.9, sh + (y - sh) * this.reachUp); }
   uncursorY(y) { const sh = this.j.chest.y; return y <= sh ? y : sh + (y - sh) / this.reachUp; }
   // An arm that simply hangs down is not pointing at anything, whatever button its hand happens to be over.
-  resting(h) { const w = this.hands[h], sh = this.j[h ? 'shR' : 'shL']; return w.y < this.j.hipC.y + 0.2 * this.S && Math.abs(w.x - sh.x) < 0.36 * this.S; }
+  resting(h) { const w = this.hands[h], sh = this.j[h ? 'shR' : 'shL']; return w.y < this.j.hipC.y + 0.2 * this.S && Math.abs(w.x - sh.x) < 0.46 * this.S; }
   cursorX(h) {
     const c = this.j.chest.x, d = (this.hands[h].x - c) / this.S, a = Math.abs(d), o = Math.max(0, a - REACH_KNEE);
     return THREE.MathUtils.clamp(c + Math.sign(d) * this.S * (REACH_SIDE * a + REACH_EXTRA * o * o), -7.5, 7.5);

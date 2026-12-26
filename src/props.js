@@ -60,7 +60,7 @@ export const bellG = () => cached('bell', () => {
 export const armsG = (n = 7, spread = 0.62) => cached('arms' + n + spread, () => {
   const P = [], N = [], H = [], I = [], sides = 7, rows = 12; for (let a = 0; a < n; a++) {
     const q = a / n * Math.PI * 2 + 0.3, cx = Math.sin(q) * spread * (a % 2 ? 0.62 : 1), cz = Math.cos(q) * spread * 0.5, len = 1.0 + 0.45 * ((a * 5) % 3) / 2, w = a % 2 ? 0.105 : 0.075;
-    for (let j = 0; j <= rows; j++) { const u = j / rows, r = Math.max(0.002, w * (1 - u * 0.86) * (1 + 0.22 * Math.sin(u * 20) * (a % 2)) * (j === rows ? 0.05 : 1)); for (let i = 0; i < sides; i++) { const t = i / sides * Math.PI * 2, b = P.length / 3; P.push(cx + Math.sin(t) * r, -u * len, cz + Math.cos(t) * r); N.push(Math.sin(t), 0, Math.cos(t)); H.push(a * 1.3); if (j < rows) { const k = b - i + (i + 1) % sides; I.push(b, b + sides, k, k, b + sides, k + sides); } } }
+    for (let j = 0; j <= rows; j++) { const u = j / rows, r = Math.max(0.002, w * (1 - u * 0.86) * (1 + 0.22 * Math.sin(u * 20) * (a % 2)) * (j === rows ? 0.02 : 1 - Math.max(0, u - 0.6) * 1.9)); for (let i = 0; i < sides; i++) { const t = i / sides * Math.PI * 2, b = P.length / 3; P.push(cx + Math.sin(t) * r, -u * len, cz + Math.cos(t) * r); N.push(Math.sin(t), 0, Math.cos(t)); H.push(a * 1.3); if (j < rows) { const k = b - i + (i + 1) % sides; I.push(b, b + sides, k, k, b + sides, k + sides); } } }
   } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('aPh', new THREE.Float32BufferAttribute(H, 1)); g.setIndex(I); return g;
 });
 // a flame streaming away from the player, in tongues
@@ -101,13 +101,19 @@ function drawFace(mood, iris) {
     el(px - 11, py - b * 0.42, a * 0.36, b * 0.30, '#fff'); el(px + 11, py + b * 0.40, a * 0.17, b * 0.14, '#fff'); g.restore();
     if (mood === 'angry') ln(19, () => { g.moveTo(x - s * 46, y - 22); g.lineTo(x + s * 42, y - 60); }); else ln(9, () => { g.moveTo(x - 30, y - h - 24 - (mood === 'wow' ? 8 : 0)); g.quadraticCurveTo(x + s * 4, y - h - 38 - (mood === 'wow' ? 10 : 0), x + 30, y - h - 24 - (mood === 'wow' ? 8 : 0)); });
   }
-  if (mood === 'happy' || mood === 'glad') { g.beginPath(); g.moveTo(156, 164); g.quadraticCurveTo(192, 176, 228, 164); g.quadraticCurveTo(224, 214, 192, 216); g.quadraticCurveTo(160, 214, 156, 164); g.closePath(); g.fillStyle = '#7a1638'; g.fill(); g.save(); g.clip(); el(192, 214, 26, 17, '#ff6f91'); g.restore(); g.lineWidth = 9; g.strokeStyle = ink; g.stroke(); }
+  if (mood === 'happy' || mood === 'glad') {
+    const lips = () => { g.beginPath(); g.moveTo(152, 162); g.quadraticCurveTo(192, 176, 232, 162); g.quadraticCurveTo(228, 218, 192, 220); g.quadraticCurveTo(156, 218, 152, 162); g.closePath(); };
+    lips(); g.fillStyle = '#7a1638'; g.fill(); g.save(); g.clip(); el(192, 220, 27, 19, '#ff6f91'); g.restore(); lips(); g.lineWidth = 9; g.strokeStyle = ink; g.stroke(); }
   else if (mood === 'wow') { el(192, 194, 19, 24, ink); el(192, 200, 11, 12, '#ff6f91'); }
   else if (mood === 'angry') { g.beginPath(); g.moveTo(150, 208); g.quadraticCurveTo(192, 168, 234, 208); g.quadraticCurveTo(192, 196, 150, 208); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 9; g.strokeStyle = ink; g.stroke(); for (const k of [-1, 0, 1]) ln(5, () => { g.moveTo(192 + k * 18, 184 + Math.abs(k) * 5); g.lineTo(192 + k * 18, 199); }); }
   else if (mood === 'sleepy') { el(192, 186, 13, 10, ink); } else ln(10, () => { g.moveTo(160, 200); g.quadraticCurveTo(176, 180, 192, 196); g.quadraticCurveTo(208, 210, 224, 190); });
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-export function faceMat(mood = 'happy', iris = '#3a8bff') { const k = mood + iris; if (!FACES.has(k)) FACES.set(k, new THREE.MeshBasicMaterial({ map: drawFace(mood, iris), transparent: true, depthWrite: false })); return FACES.get(k); }
+export function faceMat(mood = 'happy', iris = '#3a8bff') { const k = mood + iris; if (!FACES.has(k)) {
+  const m = new THREE.MeshBasicMaterial({ map: drawFace(mood, iris), transparent: true, depthWrite: false }); FACES.set(k, m);
+  // the drawing is tested a little nearer than it is, so the bulge of the body behind it can never swallow the mouth
+  m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  { vec4 near = projectionMatrix * (mvPosition + vec4(0.0, 0.0, 0.30 * length(modelMatrix[0].xyz), 0.0)); gl_Position.z = near.z / near.w * gl_Position.w; }'); };
+} return FACES.get(k); }
 // The face plate wraps the ball behind it: bow is one over its width, measured in face sizes (0 is flat).
 const plate = (bow) => cached('plate' + bow, () => { const g = new THREE.PlaneGeometry(1.62, 1.08, 10, 6), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const R = 0.56 / Math.max(bow, 1e-4); p.setZ(i, Math.sqrt(Math.max(R * R * 0.05, R * R - p.getX(i) ** 2 - (p.getY(i) - 0.12) ** 2)) - R); } return g; });
 export function face(g, z, y = 0, s = 1, mood = 'happy', bow = 0.5, iris) { const m = new THREE.Mesh(plate(bow), faceMat(mood, iris)); m.scale.setScalar(s); m.position.set(0, y - 0.12 * s, z + 0.012); m.renderOrder = 1; m.userData = { iris, mood: (k) => { m.material = faceMat(k, iris); } }; g.add(m); return m; }
@@ -151,7 +157,7 @@ export function halo(color, opacity = 0.5, size = 1) {
 export function lightBeam(color, top = 0.14, o = 0) {
   const g = new THREE.BufferGeometry(), t = top / 2; g.setAttribute('position', new THREE.Float32BufferAttribute([-t, 0, 0, t, 0, 0, -0.5, -1, 0, 0.5, -1, 0], 3)); g.setIndex([0, 2, 1, 1, 2, 3]);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { color: { value: new THREE.Color(color) }, uO: { value: o }, uT: { value: t }, uTime: LOOK.uTime }, vertexShader: `varying vec2 vU; void main(){ vU = vec2(position.x, -position.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `uniform vec3 color; uniform float uO, uTime, uT; varying vec2 vU; void main(){ float x = abs(vU.x) / mix(uT, 0.5, vU.y); float a = smoothstep(1.0, 0.72, x) * (0.5 + 0.5 * smoothstep(0.8, 0.0, x)) * mix(1.0, 0.42, vU.y); a *= 0.92 + 0.08 * sin(vU.y * 9.0 - uTime * 1.4 + vU.x * 16.0); gl_FragColor = vec4(color, a * uO);
+    fragmentShader: `uniform vec3 color; uniform float uO, uTime, uT; varying vec2 vU; void main(){ float x = abs(vU.x) / mix(uT, 0.5, vU.y); float a = smoothstep(1.0, 0.72, x) * (0.5 + 0.5 * smoothstep(0.8, 0.0, x)) * mix(1.0, 0.42, vU.y) * smoothstep(1.0, 0.72, vU.y); a *= 0.92 + 0.08 * sin(vU.y * 9.0 - uTime * 1.4 + vU.x * 16.0); gl_FragColor = vec4(color, a * uO);
       #include <colorspace_fragment>
     }` })); m.frustumCulled = false; return m;
 }

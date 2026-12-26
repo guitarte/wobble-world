@@ -52,6 +52,12 @@ export function critter(type) {
   g.userData.color = color; return g;
 }
 
+// The cut: one bowed stroke, white in the middle and the player's colour at the edges, that runs along the swing and thins away.
+const SLASH_FS = `uniform float uT; uniform vec3 uC; varying vec2 vU; void main(){ float x = vU.x, y = (vU.y - 0.5) * 0.62 + 0.10 * (x - 0.5) * (x - 0.5) * 4.0 - 0.05; float head = min(1.0, uT * 2.6), tail = max(0.0, uT * 1.7 - 0.7); if (x > head || x < tail) discard;
+  float u = (x - tail) / max(0.05, head - tail), w = 0.085 * pow(sin(3.14159 * clamp(pow(u, 1.5), 0.0, 1.0)), 0.8) * (1.0 - uT * 0.5), d = abs(y), f = fwidth(y); float o = 1.0 - smoothstep(w - f, w + f, d); if (o < 0.01) discard;
+  vec3 c = mix(vec3(0.0104, 0.0049, 0.0273), uC, 1.0 - smoothstep(w * 0.78 - f, w * 0.78 + f, d)); c = mix(c, vec3(1.0), 1.0 - smoothstep(w * 0.48 - f, w * 0.48 + f, d)); gl_FragColor = vec4(c, o);
+  #include <colorspace_fragment>
+}`;
 export class PaperChop {
   static id = 'chop'; static title = 'Paper Chop'; static blurb = 'Slice the paper critters with fast hands'; static icon = 'chop';
   static colors = ['#ff8a3d', '#c2264b']; static theme = 'sunset'; static music = 'chop'; static stars = [900, 2000, 3400]; static ar = true;
@@ -60,7 +66,7 @@ export class PaperChop {
   constructor(app) {
     this.app = app; this.items = []; this.time = 70; this.elapsed = 0; this.spawnT = 0.5; this.flockT = 13; this.queue = []; this.done = false; this.storm = false;
     this.chain = [0, 0, 0, 0]; this.chainT = [0, 0, 0, 0]; this.stun = [0, 0, 0, 0]; this.sliced = [0, 0, 0, 0];
-    this.slashes = Array.from({ length: 8 }, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.1), flat(0xffffff, { transparent: true, depthWrite: false })); const k = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 0.2), flat(0x140c2a, { transparent: true, depthWrite: false })); k.position.z = -0.01; m.add(k); m.visible = false; m.renderOrder = 7; k.renderOrder = 6; m.userData = { t: 1, ink: k }; app.root.add(m); return m; });
+this.slashes = Array.from({ length: 8 }, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.62, 1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, uniforms: { uT: { value: 0 }, uC: { value: new THREE.Color(0xffffff) } }, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: SLASH_FS })); m.visible = false; m.renderOrder = 7; m.userData = { t: 1 }; app.root.add(m); return m; });
     this.slashI = 0;
   }
   start() { this.app.hud.setTimer(this.time); }
@@ -73,7 +79,7 @@ export class PaperChop {
     const it = { mesh, type, x, y: y0, vx: clamp((cx - x) * 0.25, -1, 1) * k + rnd(-0.5, 0.5) * k, vy: Math.sqrt(2 * g * Math.max(1, apex - y0)), g, r: (type === 'star' ? 0.5 : type === 'cloud' ? 0.72 : 0.62) * k, rot: rnd(-0.4, 0.4), vr: rnd(-1.6, 1.6), age: 0, life: 0 };
     mesh.scale.setScalar(0.01); mesh.position.set(x, y0, 0.3); this.items.push(it); return it;
   }
-  slash(x, y, a, len) { const m = this.slashes[this.slashI]; this.slashI = (this.slashI + 1) % this.slashes.length; m.position.set(x, y, 0.9); m.rotation.z = a; m.scale.set(len, 1, 1); m.userData.t = 0; m.visible = true; }
+  slash(x, y, a, len, color = 0xffffff) { const m = this.slashes[this.slashI]; this.slashI = (this.slashI + 1) % this.slashes.length; m.position.set(x, y, 0.9); m.rotation.z = a; m.scale.set(len, 1, 1); m.userData.t = 0; m.material.uniforms.uC.value.set(color); m.visible = true; }
 
   update(dt, t, players) {
     const { app } = this, { fx, audio, hud } = app, k = app.ws;
@@ -81,7 +87,7 @@ export class PaperChop {
     if (this.time <= 0) { this.done = true; return; }
     if (!this.storm && this.time <= 13) { this.storm = true; hud.banner('Paper storm!', '#ffd23f', 1.6, 'Double points'); hud.setStatus('Storm! x2'); fx.speedLines(); audio.hype(true); audio.cheer(1); }
     for (let s = 0; s < 4; s++) { this.stun[s] -= dt; if (this.chain[s] > 0) { this.chainT[s] -= dt; if (this.chainT[s] <= 0) { this.chain[s] = 0; hud.setScore(s, app.scores[s], ''); } } }
-    for (const m of this.slashes) { if (!m.visible) continue; const u = m.userData; u.t += dt * 6; m.material.opacity = u.ink.material.opacity = 1 - u.t; m.scale.y = 1 + u.t; if (u.t >= 1) m.visible = false; }
+    for (const m of this.slashes) { if (!m.visible) continue; const u = m.userData; u.t += dt * 5; m.material.uniforms.uT.value = Math.min(1, u.t); if (u.t >= 1) m.visible = false; }
 
     // launching: a steady stream, and now and then a whole flock in a fan
     if (players.length) {
@@ -104,7 +110,7 @@ export class PaperChop {
       for (const p of players) { if (this.stun[p.slot] > 0) continue; hand = swing(p, it.x, it.y, it.r, 3); if (hand >= 0) { by = p; break; } }
       if (!by) continue;
       const s = by.slot, v = by.rig.handVel[hand], a = Math.atan2(v.y, v.x), pos = { x: it.x, y: it.y, z: 0.6 }, col = m.userData.color;
-      this.slash(it.x, it.y, a, it.r * 4.2);
+      this.slash(it.x, it.y, a, it.r * 4.6, by.color);
       if (it.type === 'cloud') {
         this.stun[s] = 1.2; this.chain[s] = 0; audio.zap(); audio.bad(); fx.shake(0.5); fx.flash(0.12); fx.hitstop(0.07);
         fx.burst(pos, { count: 26, colors: [0xffd23f, 0x4a3a7a], speed: 9 }); fx.pow(pos, 0xffd23f, 1.4 * k); fx.word(pos, 'ZZZAP!', '#ffd23f', '#4a3a7a');
@@ -116,7 +122,7 @@ export class PaperChop {
         if (it.type === 'star') { audio.gold(); fx.word(pos, 'SHINE!', '#ffd23f', '#fff'); } else audio.pop(Math.min(10, c - 1));
         if (c === 4 || c === 8 || c === 12) { fx.word({ x: by.j.head.x, y: by.j.head.y + 1.4 * by.rig.S }, c + ' CHAIN!', '#fff', by.css); audio.ding(79 + c); }
         else if (it.type !== 'star' && Math.random() < 0.14) fx.word(pos, pick(WORDS), '#fff', hex(col)).classList.add('small');
-        fx.pow(pos, 0xffffff, it.r * 1.6); fx.confetti(pos, 12, [col, 0xffffff, col], 4); fx.burst(pos, { count: 10, colors: [col, 0xffffff], speed: 6, size: 0.2 }); fx.shake(0.06); app.avatars[s]?.focus(0.4);
+        fx.pow(pos, col, it.r * 1.4); fx.confetti(pos, 12, [col, 0xffffff, col], 4); fx.burst(pos, { count: 10, colors: [col, 0xffffff], speed: 6, size: 0.2 }); fx.shake(0.06); app.avatars[s]?.focus(0.4);
         // two scraps fly apart across the cut
         for (const sg of [-1, 1]) { const b = paper(BIT, mat(col)); app.root.add(b); this.items.push({ mesh: b, type: 'scrap', x: it.x, y: it.y, vx: -Math.sin(a) * sg * 3.2 * k + it.vx, vy: Math.cos(a) * sg * 3.2 * k + 2 * k, g: it.g, r: it.r * 1.1, rot: rnd(0, 6), vr: sg * 9, age: 1, life: 0.6 }); }
       }

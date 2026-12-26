@@ -99,7 +99,8 @@ export class JellyJam {
 
     for (let i = this.items.length - 1; i >= 0; i--) {
       const it = this.items[i], m = it.mesh, ud = m.userData;
-      if (it.dead > 0) { it.dead -= dt * 5; const f = Math.floor((1 - it.dead) * 4) / 4; m.scale.setScalar(it.r * (1 + f * 0.9)); if (it.dead <= 0) { m.removeFromParent(); this.items.splice(i, 1); } continue; }
+      if (it.dead > 0) { if (ud.face) ud.face.visible = false; it.dead -= dt * 7; const f = 1 - Math.max(0, it.dead); m.scale.setScalar(it.r * (f < 0.3 ? 1 + f * 0.6 : 1.18 * (1 - f) / 0.7)); // squeezes shut inside its burst
+        if (it.dead <= 0) { m.removeFromParent(); this.items.splice(i, 1); } continue; }
       it.age += dt; it.cool -= dt; it.squash = Math.max(0, it.squash - dt * 5);
       const pulse = Math.sin(t * 4 + it.ph), grow = Math.min(1, it.age * 4);
       if (it.type === 'king') { this.updateKing(it, dt, t, players, pulse); continue; }

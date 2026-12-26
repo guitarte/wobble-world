@@ -57,11 +57,16 @@ const SHOCK_FS = `uniform vec3 uC; uniform float uK, uSeed, uR; varying vec2 vP;
     #include <colorspace_fragment>
   }`;
 
-function burstShape(n, r2, jitter) {
-  const s = new THREE.Shape();
-  for (let i = 0; i < n * 2; i++) { const a = i / (n * 2) * Math.PI * 2, r = i % 2 ? r2 : 1 - ((i * 7) % 5) * jitter; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
-  return new THREE.ShapeGeometry(s);
-}
+// A comic burst: long and short spikes round a hot middle. The middle opens at once, so it frames what was hit
+// instead of covering it, and the rest breaks into separate spikes and is gone.
+const POP_FS = `uniform vec3 uC; uniform float uN, uSeed, uHole, uCore, uIn; varying vec2 vP; float h1(float n){ return fract(sin(n * 91.7 + uSeed) * 4375.5); }
+  float edge(float a, float gap){ float D = 3.14159265 / uN, c = a / (2.0 * D), i = floor(c), t = abs(fract(c) - 0.5) * 2.0 * D, L = 0.92 - 0.34 * h1(i), V = 0.50 - gap; return L * V * sin(D) / max(1e-4, V * sin(D - t) + L * sin(t)); }
+  void main(){ float r = length(vP), a = atan(vP.y, vP.x) + 3.14159265, R = edge(a, uHole * 0.42), w = fwidth(r) * 1.2; float hole = uHole * 0.62; float d = r - R, dh = hole - r;
+    float o = 1.0 - smoothstep(-w, w, max(d - uIn, dh - uIn * step(0.01, uHole))); if (o < 0.01) discard; float body = 1.0 - smoothstep(-w, w, max(d, dh)); float core = (1.0 - smoothstep(-w, w, r - R * 0.60)) * uCore;
+    gl_FragColor = vec4(mix(vec3(0.0104, 0.0049, 0.0273), mix(uC, vec3(1.0), core), body), o);
+    #include <colorspace_fragment>
+  }`;
+
 
 // A brush stroke that follows a fast hand.
 class Swoosh {
@@ -81,14 +86,14 @@ class Swoosh {
     this.acc += Math.min(dt, 0.1); const steps = Math.min(n, Math.floor(this.acc * 72)); this.acc -= steps / 72;
     for (let k = 1; k <= steps; k++) { for (let i = n - 1; i > 0; i--) { h[i].x = h[i - 1].x; h[i].y = h[i - 1].y; } const u = k / steps; h[0].x = this.lx + (x - this.lx) * u; h[0].y = this.ly + (y - this.ly) * u; }
     if (steps) { this.lx = x; this.ly = y; }
-    const want = THREE.MathUtils.clamp((speed - 5 * S) / (6 * S), 0, 1); this.w += (want - this.w) * Math.min(1, dt * (want > this.w ? 30 : 6));
-    this.mesh.visible = this.w > 0.08; if (!this.mesh.visible) return;
-    const pos = this.pos, W = 0.13 * S * this.w, z = 0.5;
+    const want = THREE.MathUtils.clamp((speed - 6.5 * S) / (6 * S), 0, 1); this.w += (want - this.w) * Math.min(1, dt * (want > this.w ? 30 : 11));
+    this.mesh.visible = this.w > 0.22; if (!this.mesh.visible) return;
+    const pos = this.pos, W = 0.13 * S * this.w, z = -0.30, f = (13 - z) / 13; // behind the hand and the body
     for (let i = 0; i < n; i++) {
       const a = h[Math.max(0, i - 1)], b = h[Math.min(n - 1, i + 1)]; let tx = b.x - a.x, ty = b.y - a.y; const d = Math.hypot(tx, ty) || 1; tx /= d; ty /= d;
       const u = i / (n - 1), w = W * Math.pow(1 - u, 1.25) * Math.min(1, u * 5 + 0.45), nx = -ty, ny = tx, j = i * 18, ink = Math.min(0.03, w * 0.5);
       const hx = i ? h[i].x : x, hy = i ? h[i].y : y;
-      const put = (k, off, zz) => { pos[j + k * 3] = hx + nx * off; pos[j + k * 3 + 1] = hy + ny * off; pos[j + k * 3 + 2] = zz; };
+      const put = (k, off, zz) => { pos[j + k * 3] = (hx + nx * off) * f; pos[j + k * 3 + 1] = (hy + ny * off) * f; pos[j + k * 3 + 2] = zz; };
       put(0, -w - ink, z); put(1, w + ink, z); put(2, -w, z + 0.01); put(3, w, z + 0.01); put(4, -w * 0.3, z + 0.02); put(5, w * 0.45, z + 0.02);
     }
     this.mesh.geometry.attributes.position.needsUpdate = true;
@@ -112,20 +117,17 @@ export class FX {
     this.rings = []; const rq = new THREE.PlaneGeometry(2.3, 2.3);
     for (let i = 0; i < MAXR; i++) {
       const m = new THREE.Mesh(rq, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uC: { value: new THREE.Color() }, uK: { value: 0 }, uSeed: { value: i * 1.7 }, uR: { value: 1 } }, vertexShader: SHOCK_VS, fragmentShader: SHOCK_FS }));
-      m.visible = false; m.renderOrder = 7; m.userData = { t: 0, dur: 1, r0: 0, r1: 1 }; scene.add(m); this.rings.push(m);
+      m.visible = false; m.renderOrder = 2; m.userData = { t: 0, dur: 1, r0: 0, r1: 1 }; scene.add(m); this.rings.push(m);
     }
     this.ringI = 0;
 
     // --- starburst impacts
-    this.bursts = []; const bg = [burstShape(9, 0.5, 0.06), burstShape(12, 0.62, 0.04)];
+    this.bursts = []; const bq = new THREE.PlaneGeometry(2, 2);
     for (let i = 0; i < MAXB; i++) {
-      const g = new THREE.Group(); const geo = bg[i % 2];
-      const ink = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: INK, depthWrite: false, depthTest: false })); ink.scale.setScalar(1.16);
-      const mid = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ depthWrite: false, depthTest: false })); mid.position.z = 0.01;
-      const core = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, depthWrite: false, depthTest: false })); core.position.z = 0.02; core.scale.setScalar(0.55); core.rotation.z = 0.3;
-      g.add(ink, mid, core); g.visible = false; g.userData = { t: 0, size: 1, mid }; ink.renderOrder = 8; mid.renderOrder = 8.1; core.renderOrder = 8.2; scene.add(g); this.bursts.push(g);
+      const m = new THREE.Mesh(bq, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uC: { value: new THREE.Color() }, uN: { value: 11 }, uSeed: { value: 0 }, uHole: { value: 0 }, uCore: { value: 1 }, uIn: { value: 0.05 } }, vertexShader: SHOCK_VS, fragmentShader: POP_FS }));
+      m.visible = false; m.userData = { t: 0, size: 1 }; m.renderOrder = 3; scene.add(m); this.bursts.push(m);
     }
-    this.burstI = 0;
+    this.burstI = 0; this.heads = [];
     this.swooshes = new Map();
   }
 
@@ -145,12 +147,13 @@ export class FX {
   }
   ring(p, color, r1 = 2, dur = 0.5, r0 = 0.2) {
     const m = this.rings[this.ringI]; this.ringI = (this.ringI + 1) % MAXR; this.mark(p.x);
-    m.position.set(p.x, p.y, (p.z ?? 0) + 0.2); m.material.uniforms.uC.value.set(color); m.material.uniforms.uSeed.value = Math.random() * 40; m.visible = true; m.userData.t = 0; m.userData.dur = dur; m.userData.r0 = r0; m.userData.r1 = r1;
+    const z = Math.min(p.z ?? 0, -0.6), f = (13 - z) / 13; m.position.set(p.x * f, p.y * f, z); // spreads out behind the players, never across a face
+    m.material.uniforms.uC.value.set(color); m.material.uniforms.uSeed.value = Math.random() * 40; m.visible = true; m.userData.t = 0; m.userData.dur = dur; m.userData.r0 = r0; m.userData.r1 = r1;
   }
   // The classic comic impact: a jagged starburst that snaps in and out.
   pow(p, color = 0xffd23f, size = 1) {
-    const g = this.bursts[this.burstI]; this.burstI = (this.burstI + 1) % MAXB; this.mark(p.x);
-    g.position.set(p.x, p.y, (p.z ?? 0) + 0.35); g.rotation.z = Math.random() * 6.28; g.userData.t = 0; g.userData.size = size; g.userData.mid.material.color.set(color); g.visible = true; g.scale.setScalar(size * 0.5);
+    const g = this.bursts[this.burstI]; this.burstI = (this.burstI + 1) % MAXB; this.mark(p.x); const z = Math.min(p.z ?? 0, -0.6), k = (13 - z) / 13, u = g.material.uniforms; // behind the players, under the same spot on screen
+    g.position.set(p.x * k, p.y * k, z); g.rotation.z = Math.random() * 6.28; g.userData.t = 0; g.userData.size = Math.min(size, 1.35) * 1.3; u.uC.value.set(color); u.uSeed.value = Math.random() * 60; u.uN.value = 9 + Math.floor(Math.random() * 4); u.uHole.value = 0; u.uCore.value = 1; g.visible = true; g.scale.setScalar(size * 0.6); u.uIn.value = 0.045 / Math.max(0.4, g.userData.size);
   }
   // Brush-stroke trail for one hand. Call every frame with the hand position.
   swoosh(id, p, color, speed, S, dt) {
@@ -201,7 +204,10 @@ export class FX {
     this.layer.appendChild(el); setTimeout(() => el.remove(), 1100); return el;
   }
   // Lettering on a starburst: POW! ZAP! CRASH!
-  word(p, text, color = '#ffd23f', burst = '#fff') { const el = this.popup({ x: THREE.MathUtils.clamp(p.x, -6.6, 6.6), y: THREE.MathUtils.clamp(p.y, -3, 3.2), z: p.z }, text, color, 'word'); el.style.setProperty('--bc', burst); return el; }
+  word(p, text, color = '#ffd23f', burst = '#fff') {
+    // never on a face: slide it up and outward past any head it would cover
+    p = { x: p.x, y: p.y, z: p.z }; for (const h of this.heads) { const R = h.r + 0.95, dx = p.x - h.x, dy = p.y - h.y, d = Math.hypot(dx, dy); if (d < R) { const ux = d > 0.05 ? dx / d : 0, a = Math.atan2(Math.max(0.35, d > 0.05 ? dy / d : 1), ux || 0.4); p.x = h.x + Math.cos(a) * R; p.y = h.y + Math.sin(a) * R; } }
+    const el = this.popup({ x: THREE.MathUtils.clamp(p.x, -6.6, 6.6), y: THREE.MathUtils.clamp(p.y, -3, 3.2), z: p.z }, text, color, 'word'); el.style.setProperty('--bc', burst); return el; }
 
   update(dt) {
     this.clock += dt; this.stopT = Math.max(0, this.stopT - dt); this.flashAmt = Math.max(0, this.flashAmt - dt * 1.6); this.impactAmt = Math.max(0, this.impactAmt - dt * 11);
@@ -225,8 +231,8 @@ export class FX {
     }
     for (const g of this.bursts) {
       if (!g.visible) continue; const u = g.userData; u.t += dt; const f = Math.floor(u.t * 14);
-      if (f > 3) { g.visible = false; continue; }
-      g.scale.setScalar(u.size * [0.55, 1.25, 1.0, 0.8][f]); if (f === 2) g.rotation.z += 0.02;
+      if (f > 4) { g.visible = false; continue; }
+      const v = g.material.uniforms; g.scale.setScalar(u.size * [0.62, 1.05, 1.22, 1.32, 1.38][f]); v.uHole.value = [0, 0.18, 0.62, 0.86, 1.0][f]; v.uCore.value = f < 2 ? 1 : 0;
     }
     for (const [id, s] of this.swooshes) if (this.clock - s.seen > 0.2) { s.mesh.visible = false; s.fresh = true; s.w = 0; }
     this.shakeAmt = Math.max(0, this.shakeAmt - dt * 2.5);

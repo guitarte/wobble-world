@@ -13,8 +13,15 @@ export class ComicPass extends Pass {
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
       fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uDot, uSlip, uFlash, uImpact, uVig; varying vec2 vUv;
         float luma(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
+        // Ink on paper is the hardest edge there is, so lines get a last smoothing along their own direction.
+        vec3 smoothLines(vec2 p){
+          vec2 px = 1.0 / uRes; vec3 m = texture2D(tDiffuse, p).rgb; float M = luma(m), a = luma(texture2D(tDiffuse, p + vec2(-0.5, -0.5) * px).rgb), b = luma(texture2D(tDiffuse, p + vec2(0.5, -0.5) * px).rgb), c = luma(texture2D(tDiffuse, p + vec2(-0.5, 0.5) * px).rgb), e = luma(texture2D(tDiffuse, p + vec2(0.5, 0.5) * px).rgb);
+          float lo = min(M, min(min(a, b), min(c, e))), hi = max(M, max(max(a, b), max(c, e))); if (hi - lo < max(0.07, hi * 0.14)) return m;
+          vec2 dir = vec2(-((a + b) - (c + e)), (a + c) - (b + e)); float r = max((a + b + c + e) * 0.03, 0.008); dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + r), -8.0, 8.0) * px;
+          vec3 A = 0.5 * (texture2D(tDiffuse, p - dir / 6.0).rgb + texture2D(tDiffuse, p + dir / 6.0).rgb), B = A * 0.5 + 0.25 * (texture2D(tDiffuse, p - dir * 0.5).rgb + texture2D(tDiffuse, p + dir * 0.5).rgb); float l = luma(B); return l < lo || l > hi ? A : B;
+        }
         void main(){
-          vec2 d = vUv - 0.5; float r2 = dot(d, d); vec3 c = texture2D(tDiffuse, vUv).rgb;
+          vec2 d = vUv - 0.5; float r2 = dot(d, d); vec3 c = smoothLines(vUv);
           if (uSlip > 0.02) { vec2 off = d * (0.004 + r2 * 0.02) * uSlip; c.r = texture2D(tDiffuse, vUv + off).r; c.b = texture2D(tDiffuse, vUv - off).b; }
           float l = luma(c); c = mix(vec3(l), c, 1.06);
           // corners sink into violet rather than black

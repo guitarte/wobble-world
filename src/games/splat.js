@@ -23,7 +23,8 @@ const PAINT_FS = `uniform sampler2D tP; uniform float uAR; varying vec2 vU; cons
     vec3 page = mix(vec3(1.0, 0.94, 0.80), vec3(0.90, 0.80, 0.80), dots * 0.55); page *= 1.0 - 0.10 * smoothstep(0.55, 0.0, min(min(vU.x, 1.0 - vU.x) * 2.0, min(vU.y, 1.0 - vU.y)) * 6.0); page = mix(page, vec3(0.56, 0.40, 0.62), 0.34 * smoothstep(0.35, 0.65, texture2D(tP, vU + L * 9.0 * PX).a));
     float line = 1.0 - min(min(same(vec2(2.6, 0.0)), same(vec2(-2.6, 0.0))), min(same(vec2(0.0, 2.6)), same(vec2(0.0, -2.6))));
     float hi = same(L * 6.0) * (1.0 - same(L * 11.0)), lo = 1.0 - same(-L * 9.0); float brush = sin(vU.y * 260.0 + sin(vU.x * 24.0) * 5.0) * sin(vU.x * 90.0 + vU.y * 40.0);
-    vec3 c = C.rgb * (1.0 + 0.05 * smoothstep(0.2, 0.9, brush)); c = mix(c, C.rgb * vec3(0.66, 0.56, 0.80), lo); c = mix(c, mix(C.rgb, vec3(1.0), 0.72), hi); c = mix(c, vec3(0.0104, 0.0049, 0.0273), line * 0.9);
+    vec3 c = C.rgb * (0.80 + 0.05 * smoothstep(0.2, 0.9, brush)); // a shade under the hero's own clothes, so they stand off it
+    c = mix(c, C.rgb * vec3(0.66, 0.56, 0.80), lo); c = mix(c, mix(C.rgb, vec3(1.0), 0.72), hi); c = mix(c, vec3(0.0104, 0.0049, 0.0273), line * 0.9);
     vec3 o = mix(page, c, a); float al = mix(1.0, a * mix(0.42, 0.9, max(line, hi)), uAR); gl_FragColor = vec4(o, al);
     #include <colorspace_fragment>
   }`;
@@ -35,7 +36,7 @@ export function paintSheet() {
   const t = new THREE.CanvasTexture(o.cv); t.colorSpace = THREE.SRGBColorSpace; return new THREE.Mesh(new THREE.PlaneGeometry(13.6, 6.8), new THREE.ShaderMaterial({ uniforms: { tP: { value: t }, uAR: { value: 0 } }, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: PAINT_FS }));
 }
 export class SplatParty {
-  static id = 'splat'; static title = 'Splat Party'; static blurb = 'Paint the giant canvas in your colour'; static icon = 'splat';
+  static id = 'splat'; static cool = true; static title = 'Splat Party'; static blurb = 'Paint the giant canvas in your colour'; static icon = 'splat';
   static colors = ['#ff7a1a', '#d6306f']; static theme = 'clouds'; static music = 'funk'; static stars = [3500, 7500, 12000]; static ar = true;
   static howto = ['Your hands are paintbrushes: sweep to paint', 'Paint over other colours to steal them', 'Jump to SPLAT your whole body on the canvas', 'Punch the paint bombs for a giant splash!'];
 
@@ -70,6 +71,13 @@ export class SplatParty {
     out.u = (x / this.W + 0.5) * CW; out.v = (1 - (y - this.y0) / this.H) * CH; out.inside = out.u > -20 && out.u < CW + 20 && out.v > -20 && out.v < CH + 20; return out;
   }
   // a blob of paint and a few flung droplets
+  // a sweep of the arm: one loaded brush stroke with a clean edge, and now and then a fleck flung off the end
+  stroke(slot, a, b, r, fling) {
+    const g = this.g; g.fillStyle = g.strokeStyle = PLAYER_CSS[slot]; g.lineCap = 'round'; g.lineWidth = r * 2; g.beginPath(); g.moveTo(a.u, a.v); g.lineTo(b.u, b.v + 0.01); g.stroke();
+    const d = Math.hypot(b.u - a.u, b.v - a.v) || 1, dx = (b.u - a.u) / d, dy = (b.v - a.v) / d;
+    if (fling) for (let i = 0; i < 2; i++) { const k = r * rnd(1.5, 2.6), o = r * rnd(-0.5, 0.5), q = r * rnd(0.14, 0.28); g.beginPath(); g.ellipse(b.u + dx * k - dy * o, b.v + dy * k + dx * o, q * 1.6, q, Math.atan2(dy, dx), 0, 6.3); g.fill(); }
+    const n = Math.max(1, Math.ceil(d / (r * 0.7))); for (let i = 1; i <= n; i++) this.claim(slot, a.u + (b.u - a.u) * i / n, a.v + (b.v - a.v) * i / n, r * 1.02); this.dirty = true;
+  }
   splat(slot, u, v, r, drip = false) {
     const g = this.g, col = PLAYER_CSS[slot]; g.save();
     // a thrown blot: a round body with a few fat fingers, its outline one closed smooth curve
@@ -105,9 +113,8 @@ export class SplatParty {
         if (at.inside && sp > 0.6) {
           // a stroke: paint along the way from the last spot, thicker the faster the hand goes
           const r = clamp(10 + sp * 3.2, 12, 34) * br * Math.min(1.4, app.ws + 0.2);
-          if (prev) { const d = Math.hypot(at.u - prev.u, at.v - prev.v), n = Math.min(8, Math.ceil(d / (r * 0.7))); for (let i = 1; i <= n; i++) this.splat(s, prev.u + (at.u - prev.u) * i / n, prev.v + (at.v - prev.v) * i / n, r * rnd(0.85, 1.05), sp > 7 && i === n && Math.random() < 0.3); }
-          else this.splat(s, at.u, at.v, r);
-          this.last[s][h] = { u: at.u, v: at.v };
+          const w = prev ? prev.r + (r - prev.r) * 0.3 : r; this.stroke(s, prev || at, at, w, sp > 6 && Math.random() < 0.12); if (sp > 6 && Math.random() < 0.05) this.splat(s, at.u, at.v, w * 1.35, true);
+          this.last[s][h] = { u: at.u, v: at.v, r: w };
           if (Math.random() < dt * 12) fx.spawn(hd.x, hd.y, 0.4, rnd(-1, 1), rnd(-0.5, 1.5), 0, p.color, 0.18 * S, 0.4, 3, 1);
         } else this.last[s][h] = null;
       }

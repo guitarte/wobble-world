@@ -45,7 +45,7 @@ void main(){
   vec3 on = uColor * uKey; on *= 1.0 + 0.10 * uPaint * smoothstep(0.25, 1.0, ndl) - 0.07 * uPaint * (1.0 - smoothstep(0.0, 0.45, ndl)); float g = dot(on, vec3(0.3, 0.6, 0.1)); on = mix(on, max(vec3(0.0), g + (on - g) * 1.35) * 0.93, uPaint * bend * (1.0 - smoothstep(0.06, 0.17, ndl)));
   vec3 off = uShade * uAmb; off = mix(off, mix(uColor, uShade, 0.45) * uAmb, uPaint * 0.55 * smoothstep(0.15, 0.95, -n.y) * smoothstep(0.1, 0.6, n.z + 0.4));
   vec3 c = mix(dotted(off, lit, ndl), on, lit);
-  float h = dot(n, normalize(uLight + v)); float hw = fwidth(h) * 0.8 + 0.001; c = mix(c, mix(uColor, vec3(1.0), 0.86), smoothstep(0.950 - hw, 0.950 + hw, h) * uSpec * bend);
+  float h = dot(n, normalize(uLight * 1.7 + v)); float hw = fwidth(h) * 0.8 + 0.001; c = mix(c, mix(uColor, vec3(1.0), 0.86), smoothstep(0.966 - hw, 0.966 + hw, h) * uSpec * bend);
   float fres = 1.0 - max(dot(n, v), 0.0), side = dot(n, normalize(vec3(0.9, 0.28, -0.1))); float rw = fwidth(fres) + 0.01;
   c = mix(c, mix(uColor, uRimC, 0.7) * 1.05, smoothstep(0.60 - rw, 0.60 + rw, fres + side * 0.1) * smoothstep(0.24, 0.38, side) * uRimAmt * uRimA);
   c = mix(c, vec3(1.0), uFlash);

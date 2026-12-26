@@ -14,8 +14,8 @@ def ringm(at, r, t, m, n=40, ry=0, rx=0, layer=0, kind=None, a0=0, a1=2 * np.pi)
 
 @world
 def neon():
-    haze = (0x4a1c86, 26, 210, .9); reset(ambient=0x6a4fd8, amb=.55, sun=0xb9a4ff, sun_e=.9, sun_dir=(.35, .75, .55)); g = np.random.default_rng(3); S = bpy.context.scene; S.cycles.max_bounces = 5; S.cycles.glossy_bounces = 2
-    CY, PK, YL, VI, GR, OR = 0x23e6ff, 0xff3fa4, 0xffd23f, 0x9d6bff, 0x3dffb0, 0xff7a3d; E = lambda c, k=1.0: mat(c, emit=k, haze=(0x4a1c86, 40, 420, .6))
+    haze = (0x55288f, 15, 130, .93); reset(ambient=0x6a4fd8, amb=.55, sun=0xb9a4ff, sun_e=.9, sun_dir=(.35, .75, .55)); g = np.random.default_rng(3); S = bpy.context.scene; S.cycles.max_bounces = 5; S.cycles.glossy_bounces = 2
+    CY, PK, YL, VI, GR, OR = 0x23e6ff, 0xff3fa4, 0xffd23f, 0x9d6bff, 0x3dffb0, 0xff7a3d; E = lambda c, k=1.0: mat(c, emit=k, haze=(0x55288f, 14, 150, .80))
     # wet street that mirrors the signs, with lane paint and kerbs
     obj([[-9.2, FL, 14], [9.2, FL, 14], [9.2, FL, -260], [-9.2, FL, -260]], [[0, 1, 2, 3]], glossy(0x1e1646, .16, .55, fres=.35), smooth=False)
     for sx in (-1, 1):
@@ -23,7 +23,7 @@ def neon():
         for z in range(10, -170, -4): box((sx * 14, FL + .23, z), (4.8, .005, .025), mat(0x2a1f58, haze=haze))
     for i in range(26): box((0, FL + .012, -9 - i * 6.5), (.12, .01, 1.5), mat(0xcfc4ff, emit=.55, haze=haze))
     for k in range(9): box((-7.2 + k * 1.8, FL + .012, -13.5), (.5, .01, 1.6), mat(0xe4dcff, emit=.5, haze=haze))
-    WALL = [0x3a2a86, 0x4a2f8f, 0x2c2a78, 0x57307f, 0x33408f]; lit = [0xffe08a, 0xffb86a, 0x7fe9ff, 0xff9ad2]
+    WALL = [0x3a2a86, 0x4a2f8f, 0x2c2a78, 0x57307f, 0x33408f]; lit = [0xd9a35a, 0xc98752, 0xe0b878, 0x6a8fc0]
     def tower(x, z, w, d, hgt, sd, front, seed, layer=0):
         q = np.random.default_rng(seed); y0 = FL + .2; wall = mat(WALL[seed % 5], haze=haze); trim = mat(0x1d1450, haze=haze); box((x, y0 + hgt / 2, z), (w, hgt / 2, d), wall, layer=layer); box((x, y0 + hgt + .25, z), (w + .25, .28, d + .25), trim, layer=layer); inner = x - sd * w # the wall that faces the street
         rows = int((hgt - 4.2) / 1.7); cz, cx = int(2 * d / 1.45), int(2 * w / 1.45)
@@ -32,9 +32,9 @@ def neon():
             if y > y0 + hgt - .8: break
             if q.uniform() < .22: box((x, y - .95, z), (w + .12, .07, d + .12), trim, layer=layer)
             for c in range(cz):
-                if q.uniform() < .72: zz = z - d + (c + .5) * 2 * d / cz; on = q.uniform() < .55; m = mat(lit[q.integers(4)], emit=.85, haze=haze) if on else mat(0x1a1552, haze=haze); box((inner - sd * .03, y, zz), (.05, .52, .42), m, layer=layer)
+                if q.uniform() < .72: zz = z - d + (c + .5) * 2 * d / cz; on = q.uniform() < .36; m = mat(lit[q.integers(4)], emit=.62, haze=haze) if on else mat(0x1a1552, haze=haze); box((inner - sd * .03, y, zz), (.05, .52, .42), m, layer=layer)
             for c in range(cx):
-                if q.uniform() < .72: xx = x - w + (c + .5) * 2 * w / cx; on = q.uniform() < .5; m = mat(lit[q.integers(4)], emit=.85, haze=haze) if on else mat(0x1a1552, haze=haze); box((xx, y, z + d + .03), (.42, .52, .05), m, layer=layer)
+                if q.uniform() < .72: xx = x - w + (c + .5) * 2 * w / cx; on = q.uniform() < .32; m = mat(lit[q.integers(4)], emit=.62, haze=haze) if on else mat(0x1a1552, haze=haze); box((xx, y, z + d + .03), (.42, .52, .05), m, layer=layer)
         # rooftop: tank, aerial, vents
         t = q.integers(3)
         if t == 0: tube([[x, y0 + hgt + .5, z], [x, y0 + hgt + 1.2, z], [x, y0 + hgt + 2.4, z]], w * .4, mat(0x6a4a9a, haze=haze), 14, layer=layer); lathe([(w * .46, 0), (0, .8)], trim, (x, y0 + hgt + 2.4, z), 14, layer)
@@ -43,12 +43,13 @@ def neon():
         if front:
             c = [CY, PK, YL, GR, OR, VI][seed % 6]; c2 = [PK, YL, CY, VI, GR, OR][seed % 6]; ry = -sd * math.pi / 2; n = max(1, int(d / 2.6)); sz = d / n
             for k in range(n):
-                zz = z - d + (2 * k + 1) * sz; box((inner - sd * .06, y0 + 1.55, zz), (.1, 1.25, sz * .82), mat([0xffd9a0, 0xffb7e0, 0xa9f0ff][(seed + k) % 3], emit=.95, haze=haze), layer=layer)['kind'] = None
+                zz = z - d + (2 * k + 1) * sz; box((inner - sd * .06, y0 + 1.55, zz), (.1, 1.25, sz * .82), mat([0xe8b478, 0xd89a86, 0x8fb4cc][(seed + k) % 3], emit=.70, haze=haze), layer=layer)['kind'] = None
                 iw = sz * .82; gl = inner - sd * .17; dkm = mat(0x1d1450, haze=haze); [box((gl, y0 + 1.55, zz + u * iw), (.05, 1.25, .05), dkm, layer=layer) for u in (-1, -.33, .33, 1)]; box((gl, y0 + 2.1, zz), (.05, .04, iw), dkm, layer=layer); box((gl, y0 + .42, zz), (.09, .20, iw), mat(WALL[(seed + 2) % 5], haze=haze), layer=layer)
                 for b in range(9): u = (b + .5) / 9 * 2 - 1; h_ = q.uniform(.12, .34); cc = mat([0xb8437c, 0x7a3a9a, 0x2f6fb8, 0xd9703a, 0x2c9a86][q.integers(5)], haze=haze); box((inner - sd * .13, y0 + .62 + h_, zz + u * iw * .92), (.02, h_, iw * .07), cc, layer=layer); (box((inner - sd * .13, y0 + 2.14 + h_ * .5, zz + u * iw * .92), (.02, h_ * .5, iw * .06), cc, layer=layer) if b % 2 else None)
                 for b in range(8): u = (b + .5) / 8 * 2 - 1; q0 = np.array([[inner, y0 + 3.5, zz + (u - .125) * sz * .9], [inner, y0 + 3.5, zz + (u + .125) * sz * .9], [inner - sd * 1.3, y0 + 2.85, zz + (u + .125) * sz * .9], [inner - sd * 1.3, y0 + 2.85, zz + (u - .125) * sz * .9]]); obj(q0, [[0, 1, 2, 3]], mat(0xfff0f6 if b % 2 else c, haze=haze), smooth=False, layer=layer)
             box((inner - sd * .2, y0 + 4.25, z), (.12, .55, d * .86), mat(0x140c3a), layer=layer); [glyph((inner - sd * .42, y0 + 4.25, z - d * .62 + k * d * 1.24 / 4), .62, E(c2), seed * 9 + k, ry, layer) for k in range(5)]
-            # an upright sign standing out over the pavement
+            # an upright sign standing out over the pavement, on every other building
+            if seed % 4 in (1, 2): return
             sy = y0 + 7.2 + q.uniform(0, 2.5); zz = z + d * q.uniform(-.2, .7); xx = inner - sd * 1.35; H_ = 2.7; box((xx, sy, zz), (.98, H_, .16), mat(0x140c3a), layer=layer); fr = E(c)
             for a, b, w_, h_ in ((0, H_, 1.0, .07), (0, -H_, 1.0, .07), (1, 0, .07, H_), (-1, 0, .07, H_)): tag(box((xx + a, sy + b, zz + .12), (w_, h_, .09), fr, layer=layer), 'glow')
             [glyph((xx, sy + 1.75 - k * 1.75, zz + .28), .95, E([c2, 0xffffff, c][k % 3]), seed * 7 + k, 0, layer) for k in range(3)]; box((inner - sd * .3, sy + 1.6, zz), (.4, .06, .06), trim, layer=layer); box((inner - sd * .3, sy - 1.6, zz), (.4, .06, .06), trim, layer=layer)
@@ -58,7 +59,7 @@ def neon():
         for sd in (-1, 1): w = g.uniform(3.5, 6); tower(sd * (14.6 + w + g.uniform(0, 1.2)), z - d, w, d, g.uniform(12, 24) + max(0, -z) * .17, sd, z > -110, i * 2 + (sd > 0), int(z > -9)); 
         z -= 2 * d + g.uniform(.3, 1.6); i += 1
     # the city behind, a landmark tower and a road bridge across the end of the street
-    for k in range(46): x = g.uniform(-1, 1) * 170; zz = -235 - g.uniform(0, 1) * 60; hh = g.uniform(24, 74) * (1 - .4 * min(1, abs(x) / 170)); w = g.uniform(5, 10); m = mat([0x5a2f9f, 0x6f3aa8, 0x4a2c92][k % 3], emit=.62); box((x, FL + hh / 2, zz), (w, hh / 2, 6), m); [box((x + g.uniform(-.8, .8) * w, FL + g.uniform(.2, .95) * hh, zz + 6.1), (.5, .7, .1), mat(lit[g.integers(4)], emit=.8)) for _ in range(12)]
+    for k in range(46): x = g.uniform(-1, 1) * 170; zz = -235 - g.uniform(0, 1) * 60; hh = g.uniform(24, 74) * (1 - .4 * min(1, abs(x) / 170)); w = g.uniform(5, 10); m = mat([0x5a2f9f, 0x6f3aa8, 0x4a2c92][k % 3], emit=.62); box((x, FL + hh / 2, zz), (w, hh / 2, 6), m); [box((x + g.uniform(-.8, .8) * w, FL + g.uniform(.2, .95) * hh, zz + 6.1), (.5, .7, .1), mat(lit[g.integers(4)], emit=.55, haze=haze)) for _ in range(12)]
     lathe([(5, 0), (3.2, 30), (2.4, 62), (6.5, 66), (7.5, 70), (6.0, 74), (1.2, 78), (.5, 100), (0, 104)], mat(0x8a4fc8, emit=.7), (9, FL, -230), 24); tag(ringm((9, FL + 70, -230), 7.8, .45, E(CY), 40, 0, math.pi / 2), 'glow'); tag(ringm((9, FL + 66, -230), 6.4, .3, E(PK), 40, 0, math.pi / 2), 'glow')
     box((0, 7.6, -92), (60, .9, 3), mat(0x2f2472, haze=haze)); tag(box((0, 8.7, -88.9), (60, .12, .1), E(PK)), 'glow'); tag(box((0, 6.7, -88.9), (60, .10, .1), E(CY)), 'glow'); [box((sx * 11.8, 1.5, -92), (.9, 6, 2), mat(0x2f2472, haze=haze)) for sx in (-1, 1)]
     # street furniture: lamps, drink machines, crates, cables with lanterns
@@ -67,7 +68,7 @@ def neon():
     for i, (x, zz, c) in enumerate([(-12.6, -4.6, PK), (-12.7, -6.6, CY), (12.7, -5.6, YL), (-12.5, -21, GR), (12.6, -24, PK)]): sd = np.sign(x); l = int(zz > -9); rbox((x, FL + 1.55, zz), (.55, 1.35, .75), .1, mat(c, haze=haze), layer=l); tag(box((x - sd * .57, FL + 1.95, zz), (.03, .72, .58), mat(0xeafcff, emit=.9), layer=l), 'glow'); [box((x - sd * .62, FL + 1.5 + r * .42, zz - .4 + k * .2), (.03, .13, .06), mat([PK, YL, CY, GR][(r + k) % 4]), layer=l) for r in range(3) for k in range(5)]
     for zz, y, c in ((-19, 9.8, 0), (-33, 11.5, 1), (-52, 13, 2)):
         t = np.linspace(-1, 1, 24); tube(np.stack([t * 14.5, y - (1 - t * t) * 2.0, 0 * t + zz], -1), .035, mat(0x140c3a), 5)
-        for k in range(-5, 6): u = k / 6; col = [0xff6a5a, 0xffb84a, 0xff5fa8][(k + c) % 3]; tag(lathe([(.10, .5), (.40, .32), (.50, 0), (.40, -.32), (.10, -.5)], mat(col, emit=.95), (u * 14.5, y - (1 - u * u) * 2.0 - .6, zz), 14), 'glow')
+        for k in range(-5, 6): u = k / 6; col = [0xff6a5a, 0xffb84a, 0xff5fa8][(k + c) % 3]; tag(lathe([(.10, .5), (.40, .32), (.50, 0), (.40, -.32), (.10, -.5)], mat(col, emit=.62, haze=haze), (u * 14.5, y - (1 - u * u) * 2.0 - .6, zz), 14), 'glow')
     for x, y, zz, c, w in ((-11, 3, -8, PK, 700), (11.5, 4, -7, CY, 700), (-10, 4, -26, CY, 900), (10, 4, -30, PK, 900), (0, 9, -50, VI, 1500)): lamp((x, y, zz), c, w, 1.2)
 
 @world

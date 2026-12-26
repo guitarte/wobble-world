@@ -103,6 +103,7 @@ html, body { margin: 0; height: 100%; background: var(--ink); overflow: hidden; 
 
 /* the strip down the left edge: a four-panel comic of the current dance move */
 #strip { position: absolute; left: max(calc(var(--u) * 0.28), calc(50% - 7.72 * var(--u))); top: calc(50% - 2.95 * var(--u)); width: calc(var(--u) * 1.22); display: flex; flex-direction: column; gap: calc(var(--u) * 0.11); opacity: 0; transform: translateX(-130%); transition: all .4s cubic-bezier(.2, 1.4, .4, 1); --ac: var(--hot); }
+#strip.right { left: auto; right: max(calc(var(--u) * 0.28), calc(50% - 7.72 * var(--u))); top: calc(50% - 2.3 * var(--u)); transform: translateX(130%); }
 #strip.on { opacity: 1; transform: none; }
 #strip h4 { margin: 0 0 .1em; font-family: 'Bangers', sans-serif; font-weight: 400; letter-spacing: .04em; font-size: calc(var(--u) * 0.27); line-height: 1; color: var(--ink); background: var(--sun); border: calc(var(--u) * 0.035) solid var(--ink); padding: .22em .3em .12em; text-align: center; transform: rotate(-3deg); white-space: nowrap; width: max-content; min-width: 100%; }
 .pic { position: relative; aspect-ratio: 1 / .98; background: var(--ac); border: calc(var(--u) * 0.045) solid var(--ink); box-shadow: calc(var(--u) * 0.06) calc(var(--u) * 0.06) 0 var(--ink); transition: transform .12s steps(2); transform: rotate(-1.5deg); overflow: hidden; }
@@ -126,11 +127,10 @@ html, body { margin: 0; height: 100%; background: var(--ink); overflow: hidden; 
 .cursor.on { opacity: 1; } .cursor.on.rest { opacity: .4; }
 .nametag { position: absolute; left: 50%; top: 50%; font-size: calc(var(--u) * 0.3); color: #fff; background: var(--pc); border: calc(var(--u) * 0.04) solid var(--ink); box-shadow: calc(var(--u) * 0.04) calc(var(--u) * 0.04) 0 var(--ink); padding: .02em .55em 0; margin: 0; opacity: 0; transition: opacity .25s; text-shadow: var(--ol); white-space: nowrap; will-change: transform; }
 .nametag.on { opacity: 1; }
-.nametag.win { font-size: calc(var(--u) * 0.42); background: var(--sun); animation: wintag .45s infinite alternate; } .nametag.win span::before { content: '★ '; } .nametag.win span::after { content: ' ★'; }
-.nametag small { position: absolute; left: 50%; bottom: 112%; transform: translateX(-50%) rotate(-2deg) scale(0); font-family: 'Fredoka', sans-serif; letter-spacing: 0; font-weight: 700; font-size: calc(var(--u) * 0.2); color: var(--ink); background: var(--paper); border: calc(var(--u) * 0.03) solid var(--ink); box-shadow: calc(var(--u) * 0.035) calc(var(--u) * 0.035) 0 var(--ink); padding: .12em .7em; text-shadow: none; white-space: nowrap; }
-.nametag small:empty { display: none; }
-.nametag.awarded small { animation: award .5s cubic-bezier(.2, 1.6, .4, 1) forwards; }
-@keyframes award { from { transform: translateX(-50%) rotate(-14deg) scale(0); } to { transform: translateX(-50%) rotate(-2deg) scale(1); } }
+.nametag.win { font-size: calc(var(--u) * 0.34); background: var(--sun); animation: wintag .45s infinite alternate; } .nametag.win span::before { content: '★ '; } .nametag.win span::after { content: ' ★'; }
+.nametag small { display: none; vertical-align: .08em; margin: 0 -.35em 0 .55em; font-family: 'Fredoka', sans-serif; letter-spacing: 0; font-weight: 700; font-size: calc(var(--u) * 0.18); color: var(--ink); background: var(--paper); padding: .12em .6em; text-shadow: none; white-space: nowrap; }
+.nametag.awarded small { display: inline-block; animation: award .5s cubic-bezier(.2, 1.6, .4, 1) forwards; }
+@keyframes award { from { transform: rotate(-14deg) scale(0); } to { transform: none; } }
 @keyframes wintag { from { background: var(--sun); } to { background: var(--pink); box-shadow: calc(var(--u) * 0.07) calc(var(--u) * 0.07) 0 var(--ink); } }
 
 /* ---- lettering that pops out of the action */
@@ -146,6 +146,10 @@ html, body { margin: 0; height: 100%; background: var(--ink); overflow: hidden; 
 #banner small { display: table; margin: .5em auto 0; font-family: 'Fredoka', sans-serif; letter-spacing: 0; font-size: .22em; font-weight: 600; color: var(--ink); background: var(--paper); border: calc(var(--u) * 0.035) solid var(--ink); box-shadow: calc(var(--u) * 0.05) calc(var(--u) * 0.05) 0 var(--ink); padding: .25em .9em; text-shadow: none; transform: rotate(1deg); line-height: 1.2; }
 #banner.low { top: 52%; font-size: calc(var(--u) * 1.05); } /* menu prompts sit below the buttons */
 #banner.said { top: 12%; font-size: calc(var(--u) * 1.02); }
+/* dance calls: in the clear band over everybody's heads, beside the coach */
+#banner.call { left: 12.5%; right: 54%; top: 15%; font-size: calc(var(--u) * .74); }
+#banner.call > div { white-space: nowrap; }
+#banner.call small { font-size: .3em; margin-top: .3em; }
 /* Coach Dot's calls: a speech bubble beside the coach, so the coach can still be seen showing the pose */
 #banner.says { left: 2%; right: 56.5%; top: 15.5%; font-size: calc(var(--u) * .74); display: flex; flex-direction: column-reverse; align-items: flex-end; }
 #banner.says > div { white-space: nowrap; transform-origin: 100% 50%; }
@@ -157,7 +161,7 @@ html, body { margin: 0; height: 100%; background: var(--ink); overflow: hidden; 
 #count::before { content: ''; position: absolute; left: 50%; top: 50%; width: 1.5em; height: 1.5em; margin: -.75em; background: #fff; clip-path: var(--spiky); z-index: -1; opacity: .92; }
 #count.show { animation: count .85s steps(10) forwards; }
 @keyframes count { 0% { transform: scale(2.6) rotate(-14deg); opacity: 0; } 25% { transform: scale(1) rotate(-4deg); opacity: 1; } 75% { transform: scale(.95) rotate(-4deg); opacity: 1; } 100% { transform: scale(.4) rotate(8deg); opacity: 0; } }
-#hint { position: absolute; left: 50%; bottom: calc(var(--u) * 0.35); transform: translate(-50%, 400%); background: var(--paper); color: var(--ink); border: calc(var(--u) * 0.045) solid var(--ink); box-shadow: calc(var(--u) * 0.06) calc(var(--u) * 0.06) 0 var(--ink); padding: .45em 1.2em; border-radius: 2em; font-weight: 600; font-size: calc(var(--u) * 0.27); transition: transform .4s cubic-bezier(.2, 1.4, .4, 1); white-space: nowrap; }
+#hint { position: absolute; left: 50%; bottom: calc(var(--u) * 0.1); transform: translate(-50%, 400%); background: var(--paper); color: var(--ink); border: calc(var(--u) * 0.045) solid var(--ink); box-shadow: calc(var(--u) * 0.06) calc(var(--u) * 0.06) 0 var(--ink); padding: .22em 1.1em; border-radius: 2em; font-weight: 600; font-size: calc(var(--u) * 0.25); transition: transform .4s cubic-bezier(.2, 1.4, .4, 1); white-space: nowrap; }
 #hint.on { transform: translate(-50%, 0); }
 
 /* ---- how to play and results: full comic panels */

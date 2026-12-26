@@ -251,7 +251,7 @@ class App {
     }
     this.heatIdle[s] += dt; if (this.heatIdle[s] > 1.3) this.heat[s] = Math.max(0, this.heat[s] - dt * 0.12);
     if (this.fire[s] && (this.heat[s] < 0.5 || !playing)) { this.fire[s] = false; this.hud.setHot(s, false); }
-    if (a) a.heat += ((this.fire[s] ? 1 : 0) - a.heat) * Math.min(1, dt * 7);
+    if (a) { a.cool = !!this.game?.constructor.cool; a.victor = (this.phase === 'results' || this.phase === 'podium') && !!this.winSlots?.includes(s); } if (a) a.heat += ((this.fire[s] ? 1 : 0) - a.heat) * Math.min(1, dt * 7);
     if (this.fire[s] && whole) { // embers climb off a player who is on fire
       this.ember += dt * 34;
       while (this.ember > 1) {
@@ -543,6 +543,7 @@ class App {
   frame(fakeNow) {
     const now = fakeNow ?? performance.now(); const dt = Math.min(0.05, (now - this.last) / 1000); this.frames = (this.frames || 0) + 1; this.last = now; this.t += dt; const t = this.t;
     this.aimPointer(); this.sim?.update(now, dt, t);
+    const sq = this.phase === 'results' ? 0.34 : this.game && ['play', 'count', 'intro'].includes(this.phase) ? this.game.constructor.squeeze || 0 : 0; for (const p of this.tracker.players) if (p) { const r = p.rig; r.squeeze = (r.squeeze || 0) + (sq - (r.squeeze || 0)) * Math.min(1, dt * 2); if (r.squeeze < 0.002 && !sq) r.squeeze = 0; }
     this.tracker.update(now, dt);
     const players = this.players;
     let fy = 0, size = 0; const playing = this.phase === 'play' || this.phase === 'finish';
@@ -633,7 +634,7 @@ class App {
       }
     }
     this.hud.updateButtons(players, dt);
-    this.fx.update(dt); this.audio.endFrame(this.fx.takeMark());
+    this.fx.heads = this.ar ? [] : players.map(p => ({ x: p.j.head.x, y: p.j.head.y, r: 0.55 * p.rig.S })); this.fx.update(dt); this.audio.endFrame(this.fx.takeMark());
     this.cam.update(dt, t, { players, shake: this.fx.shakeAmt, beatPulse: this.env.beatPulse, ar: this.ar }); this.camera.updateMatrixWorld();
     if (this.noRender) return;
     // the colour plates sit almost square, and slip apart when something hits hard

@@ -3,13 +3,11 @@
 // perfect.
 import * as THREE from 'three';
 import { LOOK } from '../look.js';
-import { rbox } from '../props.js';
-import { toonMat, inked, sceneToon, INK, THIN_INK } from '../toon.js';
+import { rbox, Ring } from '../props.js';
+import { sceneToon } from '../toon.js';
 
 const COLS = 32, ROWS = 18, CELL = 0.5, Z0 = -78;
 const box = rbox(CELL * 0.9, CELL * 0.9, CELL, 0.07, 1);
-const gemGeo = new THREE.OctahedronGeometry(0.34);
-const gemMat = toonMat(0xffd23f, { rim: 0xffffff });
 const PAL = [[0x23e6ff, 0x2b6bff], [0xff4fa3, 0xb03bff], [0xffd23f, 0xff7a3d], [0x4dffa6, 0x16b9c9]];
 const R = (a, b, c, d) => [a, b, c, d];
 // rectangles [x0, x1, y0, y1] and gems [x, y] in units of the player's height
@@ -54,13 +52,22 @@ const WALL_FS = `${HOLE} uniform vec3 uC0, uC1; uniform float uTime, uRush, uMir
     gl_FragColor = vec4(col, uMir > 0.5 ? 0.30 * smoothstep(3.6, 0.0, vP.y) : 1.0);
     #include <colorspace_fragment>
   }`;
-// The same shape, waiting where the player stands: a dashed outline to step into.
-const GUIDE_FS = `${HOLE} uniform vec3 uC0; uniform float uTime, uO; varying vec2 vP; void main(){ float d = hole(vP), px = fwidth(d) + 1e-4; if (d > 0.14) discard; float line = smoothstep(px, 0.0, abs(d + 0.02) - 0.045), ink = smoothstep(px, 0.0, abs(d + 0.02) - 0.085); vec2 q = vP * 9.0; float hatch = smoothstep(0.42, 0.5, abs(fract((vP.x + vP.y) * 2.2 - uTime * 0.5) - 0.5) * 2.0);
-    float fill = smoothstep(px, 0.0, d) * (0.20 + 0.16 * hatch + 0.5 * exp(d * 7.0)); vec3 c = mix(uC0, vec3(1.0), line * 0.85); c = mix(c, vec3(0.0104, 0.0049, 0.0273), ink * (1.0 - line)); float a = max(max(line, ink * 0.8), fill * uO); if (a < 0.01) discard; gl_FragColor = vec4(c, a);
+// The same shape, waiting where the player stands: one clean chalk line to step into. Each limb of it turns green as
+// the player's own limb gets there.
+const GUIDE_FS = `uniform vec4 uA[${MAXC}]; uniform vec2 uR[${MAXC}]; uniform float uG[${MAXC}]; uniform int uN; uniform vec3 uC0; uniform float uTime, uO; varying vec2 vP;
+  void main(){ float d = 99.0, g = 0.0, gw = 1e-4; for (int i = 0; i < ${MAXC}; i++) { if (i >= uN) break; vec2 a = uA[i].xy, ab = uA[i].zw - a, q = vP - a; float k = length(q - ab * clamp(dot(q, ab) / max(dot(ab, ab), 1e-5), 0.0, 1.0)) - uR[i].x; float s = uR[i].y, h = max(s - abs(d - k), 0.0) / s; d = min(d, k) - h * h * s * 0.25; float w = exp(-max(k + 0.3, 0.0) * 16.0); g += uG[i] * w; gw += w; }
+    g = smoothstep(0.35, 0.65, g / gw); d = max(d, 0.02 - vP.y); // its flat foot rests on the road
+    float px = fwidth(vP.x) + 1e-4, a0 = abs(d), line = 1.0 - smoothstep(0.050 - px, 0.050 + px, a0), ink = 1.0 - smoothstep(0.088 - px, 0.088 + px, a0);
+    vec3 on = vec3(0.08, 0.86, 0.22), c = mix(mix(vec3(1.0), uC0, 0.12), on, g); float glow = (d < 0.0 ? 0.34 * exp(d * 5.0) : 0.0) * uO; float a = max(max(line, ink * 0.9), glow); if (a < 0.01) discard;
+    gl_FragColor = vec4(line + ink > 0.01 ? mix(vec3(0.0104, 0.0049, 0.0273), c, line) : c, a);
     #include <colorspace_fragment>
   }`;
+// its shadow on the road in front
+const SHADE = new THREE.PlaneGeometry(16, 3); SHADE.rotateX(-Math.PI / 2); SHADE.translate(0, 0, 1.5);
+const SHADE_MAT = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 vU; void main(){ float a = vU.y; gl_FragColor = vec4(0.012, 0.004, 0.05, 0.72 * a * a); }' });
 const WALL_VS = `varying vec2 vP; varying vec3 vW; void main(){ vP = position.xy; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const SHEET = new THREE.PlaneGeometry(16, 9); SHEET.translate(0, 4.5, 0);
+const GHOST = new THREE.PlaneGeometry(16, 9.3); GHOST.translate(0, 4.35, 0);
 
 // one wall with one figure cut out of it, for the menu card
 export function wallSheet(pose, H, cx, pal) {
@@ -88,17 +95,20 @@ export class ShapeUp {
         if (x > cx + x0 * H - 0.12 && x < cx + x1 * H + 0.12 && y < y1 * H + 0.12 && y >= y0 * H - 0.3) open[r * COLS + c] = 1;
       }
       for (const [gx, gy] of pose.gems) {
-        const m = inked(gemGeo, gemMat, THIN_INK); m.position.set(cx + gx * H, floor + gy * H, 0.4); this.app.root.add(m);
+        const m = new Ring(0xffd23f, { w: 0.13, look: 1, fill: 0.16, on: 1 }); m.position.set(cx + gx * H, floor + gy * H, 0.4); this.app.root.add(m);
         gems.push({ m, slot: p.slot, got: false });
       }
     }
     // the silhouettes, in wall units
-    const A = Array.from({ length: MAXC }, () => new THREE.Vector4()), RR = Array.from({ length: MAXC }, () => new THREE.Vector2()), caps = []; let cn = 0;
-    for (const s in holes) { const h = holes[s]; figure(pose).forEach(([ax, ay, bx, by, r], i) => { if (cn >= MAXC) return; const q = [h.cx + ax * h.H, ay * h.H, h.cx + bx * h.H, by * h.H, (r + 0.035) * h.H]; A[cn].set(q[0], q[1], q[2], q[3]); RR[cn].set(q[4], i ? 0.10 * h.H : 0.001); caps.push(q); cn++; }); }
+    const A = Array.from({ length: MAXC }, () => new THREE.Vector4()), RR = Array.from({ length: MAXC }, () => new THREE.Vector2()), caps = [], who = []; let cn = 0;
+    for (const s in holes) { const h = holes[s]; figure(pose).forEach(([ax, ay, bx, by, r], i) => { if (cn >= MAXC) return; const q = [h.cx + ax * h.H, ay * h.H, h.cx + bx * h.H, by * h.H, (r + 0.035) * h.H]; A[cn].set(q[0], q[1], q[2], q[3]); RR[cn].set(q[4], i ? 0.10 * h.H : 0.001); caps.push(q); who.push([+s, i]); cn++; }); }
     const cut = { uA: { value: A }, uR: { value: RR }, uN: { value: cn }, uC0: { value: new THREE.Color(pal[0]) }, uC1: { value: new THREE.Color(pal[1]) }, uTime: LOOK.uTime };
     const sheet = new THREE.Mesh(SHEET, new THREE.ShaderMaterial({ uniforms: { ...cut, uMir: { value: 0 }, uRush: { value: this.n >= ORDER.length - RUSH ? 1 : 0 }, uEye: { value: this.app.camera.position } }, vertexShader: WALL_VS, fragmentShader: WALL_FS }));
     const mirror = new THREE.Mesh(SHEET, sheet.material.clone()); Object.assign(mirror.material.uniforms, { ...sheet.material.uniforms, uMir: { value: 1 } }); mirror.material.transparent = true; mirror.material.depthWrite = false; mirror.material.side = THREE.BackSide; mirror.scale.y = -1; mirror.visible = LOOK.uGloss.value > 0.01; sheet.add(mirror); // the wet street mirrors it
-    const ghost = new THREE.Mesh(SHEET, new THREE.ShaderMaterial({ uniforms: { ...cut, uO: { value: 0.5 } }, transparent: true, depthWrite: false, vertexShader: WALL_VS, fragmentShader: GUIDE_FS }));
+    const ghost = new THREE.Mesh(GHOST, new THREE.ShaderMaterial({ uniforms: { ...cut, uO: { value: 0.5 }, uG: { value: new Array(MAXC).fill(0) } }, transparent: true, depthWrite: false, vertexShader: WALL_VS, fragmentShader: GUIDE_FS }));
+    // everything behind the wall drops into shade, so the wall and its holes are the brightest things there
+    const dim = new THREE.Mesh(new THREE.PlaneGeometry(200, 110), new THREE.MeshBasicMaterial({ color: 0x0a0424, transparent: true, opacity: 0, depthWrite: false })); dim.position.z = -1.2; dim.renderOrder = -8; sheet.add(dim);
+    const shade = new THREE.Mesh(SHADE, SHADE_MAT); shade.position.set(0, 0.05, 0); shade.renderOrder = -5; sheet.add(shade);
     let count = 0; for (let i = 0; i < open.length; i++) if (!open[i]) count++;
     const mat = sceneToon(0xffffff, { emissive: pal[0], emissiveIntensity: 0.12 }); // the bricks it breaks into
     const mesh = new THREE.InstancedMesh(box, mat, count); const cells = []; let k = 0;
@@ -112,7 +122,7 @@ export class ShapeUp {
     this.app.root.add(mesh, sheet, ghost);
     const rush = this.n >= ORDER.length - RUSH; const T = rush ? 2.35 : Math.max(2.5, 4.3 - this.n * 0.14);
     if (this.n === ORDER.length - RUSH) { this.app.fx.speedLines(); this.app.audio.cheer(0.8); this.app.audio.hype(true); }
-    this.wall = { mesh, sheet, caps, ghost, mat, open, cells, holes, gems, z: Z0, v: -Z0 / T, state: 'approach', floor, pal, pose, step, rush };
+    this.wall = { mesh, sheet, dim, caps, who, ghost, mat, open, cells, holes, gems, z: Z0, v: -Z0 / T, state: 'approach', floor, pal, pose, step, rush };
     const say = step ? (step < 0 ? 'Scoot left! ' : 'Scoot right! ') : '';
     this.app.hud.banner(say + pose.say, rush ? '#ffd23f' : '#fff', rush ? 1.1 : 1.4, this.n === ORDER.length - RUSH ? 'Final rush! Double points' : ''); this.app.audio.whoosh(true);
     this.app.hud.setStatus(`Wall ${this.n + 1} of ${ORDER.length}`);
@@ -164,7 +174,9 @@ export class ShapeUp {
     if (w.state === 'approach') {
       w.z += w.v * dt; w.sheet.position.z = w.z;
       const k = 1 - w.z / Z0; w.ghost.material.uniforms.uO.value = 0.5 + 0.5 * k + 0.12 * Math.sin(t * 10);
-      for (const gm of w.gems) { gm.m.rotation.y = t * 3; gm.m.scale.setScalar(1 + Math.sin(t * 6) * 0.15); }
+      w.dim.material.opacity = 0.42 * Math.min(1, k * 5); const G = w.ghost.material.uniforms.uG.value;
+      w.caps.forEach((c, i) => { const p = players.find(q => q.slot === w.who[i][0]), n = w.who[i][1]; if (!p) return; const [ax, ay, bx, by, r] = c, sd = n >= 6 ? 'R' : 'L', q = n === 0 ? p.j.chest : n === 1 ? p.j.head : p.j[['el', 'wr', 'kn', 'an'][(n - 2) % 4] + sd], px = q.x - bx, py = q.y - w.floor - by; G[i] += ((Math.hypot(px, py) < r + 0.10 * (w.holes[p.slot]?.H || 3.5) ? 1 : 0) - G[i]) * Math.min(1, dt * 12); });
+      for (const gm of w.gems) { gm.m.rotation.z = t * 1.2; gm.m.scale.setScalar(0.46 + Math.sin(t * 6) * 0.04); }
       if (w.rush && Math.random() < dt * 30) this.app.fx.spawn((Math.random() - 0.5) * 15, w.floor + Math.random() * 8.5, w.z, 0, 0, 30, w.pal[0], 0.5, 0.5, 0, 0);
       if (w.z >= -0.2) this.judge(w);
     } else if (w.state === 'pass') {
@@ -181,7 +193,7 @@ export class ShapeUp {
       if (w.t > 1.5) this.removeWall();
     }
   }
-  removeWall() { const w = this.wall; if (!w) return; w.mesh.removeFromParent(); w.sheet.removeFromParent(); w.ghost.removeFromParent(); w.mat.dispose(); w.sheet.material.dispose(); w.ghost.material.dispose(); w.mesh.dispose(); for (const gm of w.gems) gm.m.removeFromParent(); this.wall = null; }
+  removeWall() { const w = this.wall; if (!w) return; w.mesh.removeFromParent(); w.sheet.removeFromParent(); w.ghost.removeFromParent(); w.mat.dispose(); w.sheet.material.dispose(); w.dim.material.dispose(); w.dim.geometry.dispose(); w.ghost.material.dispose(); w.mesh.dispose(); for (const gm of w.gems) gm.m.removeFromParent(); this.wall = null; }
 
   lookTarget() { const w = this.wall; return w && w.state === 'approach' ? { x: 0, y: 1 } : null; }
   botIntent(i, p, bot, t, playing) {

@@ -35,7 +35,7 @@ export function makePin() {
 }
 
 export class WobbleBowl {
-  static id = 'bowl'; static title = 'Wobble Bowl'; static blurb = 'Swing your arm and knock the pins flying'; static icon = 'bowl';
+  static id = 'bowl'; static cool = true; static title = 'Wobble Bowl'; static blurb = 'Swing your arm and knock the pins flying'; static icon = 'bowl';
   static colors = ['#ff9248', '#c2386b']; static theme = 'toybox'; static music = 'bowl'; static stars = [450, 900, 1400];
   static howto = ['Let one hand hang down to pick up your ball', 'Swing it up fast to bowl', 'Swing a little sideways to steer', 'Knock all six down for a strike!'];
 

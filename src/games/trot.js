@@ -14,14 +14,26 @@ function checker() {
   for (let y = 0; y < 2; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x + y) % 2 ? '#140c2a' : '#fff'; g.fillRect(x * 32, y * 32, 32, 32); }
   CHECK = new THREE.CanvasTexture(c); CHECK.colorSpace = THREE.SRGBColorSpace; CHECK.magFilter = THREE.NearestFilter; return CHECK;
 }
+// The running track: rubber crumb in broad washes, chalk lines that have been run on, and grass growing over the edges.
 const trackMat = (color) => new THREE.ShaderMaterial({
-  transparent: true, uniforms: { uOff: { value: 0 }, uColor: { value: new THREE.Color(color) } },
+  transparent: true, depthWrite: false, uniforms: { uOff: { value: 0 }, uW: { value: 3 }, uColor: { value: new THREE.Color(color) } },
   vertexShader: `varying vec2 vU; varying float vZ; void main(){ vU=uv; vec4 w=modelMatrix*vec4(position,1.0); vZ=w.z; gl_Position=projectionMatrix*viewMatrix*w; }`,
-  fragmentShader: `varying vec2 vU; varying float vZ; uniform float uOff; uniform vec3 uColor;
-    void main(){ float s=uOff-vZ; vec3 c=mix(vec3(0.93,0.42,0.30),vec3(0.86,0.34,0.27),step(0.5,fract(s/6.8)));
-      c=mix(c,vec3(1.0),step(fract(s/3.4),0.05)*0.85); c=mix(c,uColor,smoothstep(2.6,0.0,abs(vZ))*0.55);
-      float edge=step(0.47,abs(vU.x-0.5)); c=mix(c,vec3(1.0),edge);
-      gl_FragColor=vec4(c,1.0-smoothstep(38.0,66.0,-vZ)); }`,
+  fragmentShader: `varying vec2 vU; varying float vZ; uniform float uOff, uW; uniform vec3 uColor;
+    float h(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+    float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+    void main(){ float s=mod(uOff-vZ,340.0), x=(vU.x-0.5)*uW, far=smoothstep(4.0,40.0,-vZ), fw=fwidth(s), e=uW*0.5-abs(x);
+      float wash=n(vec2(x*0.9,s*0.35))*0.65+n(vec2(x*2.6+7.0,s*1.1))*0.35;
+      vec3 c=mix(vec3(0.50,0.115,0.085),vec3(0.66,0.185,0.115),smoothstep(0.40,0.56,wash)); c=mix(c,vec3(0.74,0.27,0.17),smoothstep(0.66,0.74,wash));
+      float grit=n(vec2(x*46.0,s*30.0)); c*=1.0-0.16*step(0.70,grit)*(1.0-smoothstep(0.02,0.10,fw)); c*=1.0-0.16*smoothstep(0.55,0.05,abs(abs(x)-0.42));
+      float wear=0.72+0.28*smoothstep(0.30,0.62,n(vec2(x*7.0,s*5.0))); vec3 chalk=vec3(0.88,0.84,0.76);
+      float cr=abs(fract(s/3.4)-0.5)*3.4; cr=3.4*0.5-cr; c=mix(c,chalk,(1.0-smoothstep(0.055,0.055+fw,cr))*wear*0.8);
+      float ln=smoothstep(0.17-0.015,0.17,e)*(1.0-smoothstep(0.27,0.285,e)); c=mix(c,chalk,ln*wear);
+      c=mix(c,uColor,smoothstep(0.36-0.015,0.36,e)*(1.0-smoothstep(0.52,0.535,e))*(0.8+0.2*wear)); // the runner's own colour, a stripe inside each edge line
+      float blade=n(vec2(s*9.0+sign(x)*31.0,1.5))*0.7+n(vec2(s*23.0,x>0.0?4.5:8.5))*0.3; float cut=0.03+0.14*blade; float ew=fwidth(e);
+      c=mix(c*0.62,c,smoothstep(cut,cut+0.09,e)); c=mix(c,vec3(0.40,0.60,0.60),far*0.55);
+      gl_FragColor=vec4(c,smoothstep(cut-ew,cut+ew,e)*(1.0-smoothstep(34.0,58.0,-vZ)));
+      #include <colorspace_fragment>
+    }`,
 });
 
 export class TurboTrot {
@@ -39,7 +51,7 @@ export class TurboTrot {
   lane(p) {
     let L = this.lanes[p.slot]; if (L) return L;
     const g = new THREE.Group(); this.app.root.add(g);
-    const track = new THREE.Mesh(new THREE.PlaneGeometry(1, 80), trackMat(p.color)); track.rotation.x = -Math.PI / 2; track.position.z = -34; g.add(track);
+    const track = new THREE.Mesh(new THREE.PlaneGeometry(1, 80), trackMat(p.color)); track.rotation.x = -Math.PI / 2; track.position.z = -34; track.renderOrder = -4; g.add(track);
     // hurdles: two posts and a striped bar
     const hurdles = HURDLES.map(at => {
       const h = new THREE.Group(); for (const sg of [-1, 1]) { const post = inked(GEO.box, POST, INK_THIN); post.scale.set(0.09, 0.62, 0.09); post.position.set(sg * 0.5, 0.31, 0); h.add(post); }
@@ -60,7 +72,7 @@ export class TurboTrot {
     const sorted = [...players].sort((a, b) => a.j.hipC.x - b.j.hipC.x), n = sorted.length, W = Math.min(4.2, 15 / Math.max(1, n)), ground = Math.max(this.app.ground, this.app.env.floorY) + 0.03;
     sorted.forEach((p, i) => {
       const L = this.lane(p), tx = (i - (n - 1) / 2) * W; L.x += (tx - L.x) * Math.min(1, dt * 4); L.w += (W - 0.3 - L.w) * Math.min(1, dt * 4);
-      L.g.position.set(L.x, ground + 0.03, 0); L.track.scale.x = L.w; L.track.material.uniforms.uOff.value = L.dist * U;
+      L.g.position.set(L.x, ground + 0.03, 0); L.track.scale.x = L.w; L.track.material.uniforms.uW.value = L.w; L.track.material.uniforms.uOff.value = L.dist * U;
       const hw = L.w / 2;
       for (const h of L.hurdles) {
         const z = -(h.at - L.dist) * U; h.mesh.visible = z > -62 && z < 5; if (!h.mesh.visible) continue;

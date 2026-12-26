@@ -61,7 +61,8 @@ export class PaintedSet {
           float wet = g.r * (1.0 - g.b) * (1.0 - g.g); at.x += sin(uv.y * 900.0 + uTime * 1.6) * sin(uv.y * 340.0 - uTime * 0.9) * 0.0022 * wet;
           vec4 c = texture2D(tA, at); c.rgb /= max(c.a, 0.004); 
           if (wet > 0.3) { vec2 w = vec2(uv.x * 90.0, uv.y * 900.0); float k = sin(w.x + sin(w.y * 0.31 + uTime * 0.7) * 2.0 + uTime * 0.5) * sin(w.y + sin(w.x * 0.7 - uTime * 0.8)); c.rgb = mix(c.rgb, vec3(1.0), smoothstep(0.86, 0.93, k) * 0.75 * wet); }
-          if (fall > 0.3) { float x = uv.x * 700.0; float k = sin(x + sin(uv.y * 30.0 - uTime * 5.0) * 0.7) + 0.8 * sin(x * 2.3 + 1.0 + sin(uv.y * 47.0 - uTime * 7.0)); c.rgb = mix(vec3(0.62, 0.86, 1.0), vec3(1.0), smoothstep(-0.25, 0.35, k)); c.rgb = mix(c.rgb, vec3(1.0), smoothstep(0.6, 0.9, sin(uv.y * 160.0 - uTime * 11.0 + sin(x) * 2.0)) * 0.35); }
+          if (fall > 0.72) { // (halves of leaf and water mixed at an edge are not a waterfall)
+            float x = uv.x * 700.0; float k = sin(x + sin(uv.y * 30.0 - uTime * 5.0) * 0.7) + 0.8 * sin(x * 2.3 + 1.0 + sin(uv.y * 47.0 - uTime * 7.0)); c.rgb = mix(vec3(0.62, 0.86, 1.0), vec3(1.0), smoothstep(-0.25, 0.35, k)); c.rgb = mix(c.rgb, vec3(1.0), smoothstep(0.6, 0.9, sin(uv.y * 160.0 - uTime * 11.0 + sin(x) * 2.0)) * 0.35); }
           vec3 col = lin(clamp(c.rgb, 0.0, 1.0)) * uTint;
           col = mix(col, uAcc * dot(col, vec3(0.5, 0.4, 0.3)) * 1.7, g.b * uAccA * (1.0 - g.r)); col *= 1.0 + g.b * uPulse;
           #ifdef CAUSTICS

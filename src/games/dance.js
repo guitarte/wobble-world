@@ -163,6 +163,8 @@ function riserTex(accent) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(2, 1); t.anisotropy = 4; return t;
 }
 
+// The move cards go on whichever side of the screen has nobody standing in it.
+const clearSide = (app, who) => { const xs = app.tracker.players.filter(p => p && (who === undefined || p.slot === who)).map(p => p.j.hipC.x); return xs.length > 0 && Math.min(...xs) < -4.2 && Math.max(...xs) < 4.6; };
 export class Coach {
   constructor(app, accent) {
     this.app = app; this.rig = new Rig(); this.holder = new THREE.Group(); this.holder.position.z = -4.5; app.root.add(this.holder);
@@ -201,7 +203,7 @@ class DanceBase {
 // ------------------------------------------------------------------ Dance Class
 const WATCH = 8, DANCE = 12;
 export class DanceClass extends DanceBase {
-  static id = 'lesson'; static title = 'Dance Class'; static blurb = 'Learn real moves with Coach Dot'; static icon = 'lesson'; static dance = true;
+  static id = 'lesson'; static squeeze = 0.2; static title = 'Dance Class'; static blurb = 'Learn real moves with Coach Dot'; static icon = 'lesson'; static dance = true;
   static colors = ['#ff6fb5', '#8a3bd6']; static theme = 'stage'; static stars = [2400, 4200, 5800];
   static howto = ['Watch Coach Dot show a move', 'Then copy it in time with the beat', 'You are a mirror: move the same side as the coach', 'Finish with the whole routine'];
 
@@ -221,15 +223,15 @@ export class DanceClass extends DanceBase {
     const seg = this.segs.find(s => beat < s.at + s.beats); const local = beat - seg.at, n = seg.move.keys.length;
     if (seg !== this.seg) {
       this.seg = seg;
-      if (seg.mode === 'watch') { hud.banner(seg.move.name, '#fff', 1.5, 'Watch the coach', 'low'); audio.ding(); }
-      else if (seg.mode === 'dance') { hud.banner('Your turn!', '#ffd23f', 1.1, '', 'low'); audio.go(); }
+      if (seg.mode === 'watch') { hud.banner(seg.move.name, '#fff', 1.5, 'Watch the coach', 'call'); audio.ding(); }
+      else if (seg.mode === 'dance') { hud.banner('Your turn!', '#ffd23f', 1.1, '', 'call'); audio.go(); }
       else if (seg === this.segs.find(s => s.mode === 'remix')) { hud.banner('The whole routine!', '#ffd23f', 1.5); audio.cheer(1.2); audio.hype(true); fx.speedLines(); }
       hud.setStatus(seg.mode === 'remix' ? `Routine: ${seg.move.name}` : `Move ${seg.i + 1} of 4: ${seg.move.name}`);
       hud.hint(seg.mode === 'remix' ? '' : seg.move.tip); // what a teacher would say, for as long as the move is being learned
     }
     // the move strip shows four counts at a time; an eight-count move turns the page
     const page = Math.floor(local / 4) % (n / 4) * 4;
-    hud.side(`<h4>${seg.move.name}</h4>` + seg.move.keys.slice(page, page + 4).map((k, i) => `<div class="pic"><b>${page + i + 1}</b>${picto(k)}</div>`).join(''), this.genre.colors[0]);
+    hud.side(`<h4>${seg.move.name}</h4>` + seg.move.keys.slice(page, page + 4).map((k, i) => `<div class="pic"><b>${page + i + 1}</b>${picto(k)}</div>`).join(''), this.genre.colors[0], clearSide(this.app));
     hud.sideActive(Math.floor(local) % 4);
     this.pose = poseAt(seg.move, local); this.coach.update(this.pose, dt, t);
     hud.setTimer(Math.ceil((this.total - beat) / (audio.bpm / 60)));
@@ -273,7 +275,7 @@ const styleFor = (m) => { const k = m.keys[m.sig], kf = flip(k); return { name: 
 const TURN = 8, FINALE = 16;
 
 export class DanceBattle extends DanceBase {
-  static id = 'battle'; static title = 'Dance Battle'; static blurb = 'Freestyle in the spotlight'; static icon = 'battle'; static dance = true;
+  static id = 'battle'; static squeeze = 0.2; static title = 'Dance Battle'; static blurb = 'Freestyle in the spotlight'; static icon = 'battle'; static dance = true;
   static colors = ['#ffb347', '#d6306f']; static theme = 'stage'; static stars = [1200, 2200, 3200];
   static howto = ['Take turns to freestyle in the spotlight', 'Move big, move on the beat, and mix up your moves', 'Hit the challenge move for a bonus', 'Everyone dances the finale, then FREEZE!'];
 
@@ -297,9 +299,9 @@ export class DanceBattle extends DanceBase {
   }
   beginTurn(i, players) {
     const { hud, audio } = this.app; this.turnIdx = i; const tn = this.turns[i]; this.turnScore = 0; this.tags = new Set(); this.promptDone = false; this.eAcc = 0; this.nearMax = 0; this.midE = 0;
-    if (tn.who === 'cpu') { hud.banner('DJ Dot\'s turn', '#ff8fd0', 1.4, 'Watch and get ready', 'low'); this.cpuTarget = Math.max(260, this.lastPlayerTurn * (0.78 + Math.random() * 0.3)); }
-    else { hud.banner(`${PLAYER_NAMES[tn.who]}'s turn!`, PLAYER_CSS[tn.who], 1.6, 'Challenge: ' + tn.prompt.name, 'low'); }
-    hud.setStatus(tn.who === 'cpu' ? 'DJ Dot is dancing' : 'Challenge: ' + tn.prompt.name, 'low'); audio.ding(tn.who === 'cpu' ? 76 : 84); this.styleCard(tn.who);
+    if (tn.who === 'cpu') { hud.banner('DJ Dot\'s turn', '#ff8fd0', 1.4, 'Watch and get ready', 'call'); this.cpuTarget = Math.max(260, this.lastPlayerTurn * (0.78 + Math.random() * 0.3)); }
+    else { hud.banner(`${PLAYER_NAMES[tn.who]}'s turn!`, PLAYER_CSS[tn.who], 1.6, 'Challenge: ' + tn.prompt.name, 'call'); }
+    hud.setStatus(tn.who === 'cpu' ? 'DJ Dot is dancing' : 'Challenge: ' + tn.prompt.name); audio.ding(tn.who === 'cpu' ? 76 : 84); this.styleCard(tn.who);
   }
   endTurn() {
     const tn = this.turns[this.turnIdx]; if (!tn) return; const { fx, audio } = this.app;
@@ -311,7 +313,7 @@ export class DanceBattle extends DanceBase {
   styleCard(who) {
     const hud = this.app.hud; if (who === 'cpu' || who === undefined) { hud.side(''); return; }
     const pr = this.turns[this.turnIdx]?.prompt, done = (n) => this.tags.has(who + n);
-    hud.side((pr?.key ? `<h4>Challenge</h4><div class="pic ${this.promptDone ? '' : 'on'}">${picto(pr.key)}</div>` : '') + '<h4>Style moves</h4>' + this.styles.map(st => `<div class="tagrow ${done(st.name) ? 'on' : ''}">${st.name}</div>`).join(''), PLAYER_CSS[who]);
+    hud.side((pr?.key ? `<h4>Challenge</h4><div class="pic ${this.promptDone ? '' : 'on'}">${picto(pr.key)}</div>` : '') + '<h4>Style moves</h4>' + this.styles.map(st => `<div class="tagrow ${done(st.name) ? 'on' : ''}">${st.name}</div>`).join(''), PLAYER_CSS[who], clearSide(this.app, who));
   }
   give(p, pts, text, cls = 'small', color) { this.turnScore += pts; this.app.addScore(p.slot, pts, { x: p.j.head.x + (Math.random() - 0.5) * 1.5, y: p.j.head.y + 1.2 + Math.random() * 0.6 }, { text, cls, color }); }
 
