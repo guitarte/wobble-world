@@ -165,8 +165,8 @@ export class CloudClimb {
     if (!this.rush) { const top = Math.max(0, ...Object.values(this.lanes).map(L => L.best)), goal = (Math.floor(top / SUMMIT) + 1) * SUMMIT, st = top < 1 ? 'Reach up and grab!' : `Next summit: ${goal} m`; if (st !== this.st) { this.st = st; hud.setStatus(st); } }
     // the world sinks away below the climbers, so the whole picture says "up"
     const ls = Object.values(this.lanes); if (ls.length) {
-      const avg = ls.reduce((a, L) => a + L.climb, 0) / ls.length, g = app.env.groups[app.env.name];
-      this.sink += (Math.min(60, avg * 0.45) - this.sink) * Math.min(1, dt * 2); if (g) g.position.y = -this.sink;
+      const avg = ls.reduce((a, L) => a + L.climb, 0) / ls.length;
+      this.sink += (Math.min(60, avg * 0.45) - this.sink) * Math.min(1, dt * 2); app.env.sink = this.sink;
     }
     for (const s in this.lanes) if (!players.some(p => p.slot === +s)) { const L = this.lanes[s]; L.g.removeFromParent(); L.hold?.mesh.removeFromParent(); L.tex.dispose(); delete this.lanes[s]; }
 
@@ -202,7 +202,7 @@ export class CloudClimb {
     return { x, arms };
   }
   dispose() {
-    const g = this.app.env.groups[this.app.env.name]; if (g) g.position.y = 0; for (const k in this.app.env.groups) this.app.env.groups[k].position.y = 0;
+    this.app.env.sink = 0;
     for (const s in this.lanes) { const L = this.lanes[s]; L.g.removeFromParent(); L.hold?.mesh.removeFromParent(); L.tex.dispose(); }
     for (const d of this.drops) d.mesh.removeFromParent();
   }
