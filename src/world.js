@@ -17,7 +17,7 @@ async function load(n, mips) {
   const url = urlOf(n); if (!url) return null;
   let img, w = 0;
   try {
-    const blob = await (await fetch(url)).blob(), o = { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' };
+    const blob = url.startsWith('data:') ? new Blob([Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), c => c.charCodeAt(0))], { type: 'image/webp' }) : await (await fetch(url)).blob(), o = { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' };
     img = await createImageBitmap(blob, o); w = img.width;
     if (w > WIDEST) { const s = await createImageBitmap(img, { ...o, resizeWidth: WIDEST, resizeHeight: Math.round(img.height * WIDEST / w), resizeQuality: 'high' }); img.close(); img = s; }
   } catch (e) { img = new Image(); img.src = url; await img.decode(); }

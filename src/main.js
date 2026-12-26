@@ -108,6 +108,9 @@ class App {
     window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.phase !== 'boot' && this.phase !== 'menu') this.toMenu(); });
     $('b-cam').addEventListener('click', () => this.bootCamera());
     $('b-sim').addEventListener('click', () => this.bootSim(2));
+    if (globalThis.__WW_ART) { // the packed preview runs where no camera is allowed, so it offers only what works there
+      $('b-cam').remove(); $('b-sim').classList.add('primary'); document.querySelector('.tips').innerHTML = '<li>Your mouse or finger moves the first hero. The other one plays by itself.</li><li>Rest on a card to pick a game, and wave through things to hit them.</li><li>The real game follows your body through the camera.</li>';
+    }
     this.env.set('meadow');
     if (qs.has('sim')) this.bootSim(+qs.get('sim') || 2, true); else this.startDemo();
     this.renderer.setAnimationLoop(() => this.frame());

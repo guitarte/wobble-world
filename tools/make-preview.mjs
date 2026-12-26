@@ -8,7 +8,10 @@ for (const [dir, tag] of [['src/assets/worlds', ''], ['src/assets/cards', 'card-
 const out = process.argv[2] || 'dist-preview/wobble-world.html';
 mkdirSync(out.replace(/\/[^/]*$/, '') || '.', { recursive: true });
 const page = `<!DOCTYPE html>
+<meta charset="utf-8">
 <title>Wobble World</title>
+<meta name="claude:search" content="A family party game console with nineteen comic-book style motion games: dancing, bowling, climbing, popping jellyfish, painting. In this preview a mouse or finger stands in for the camera and moves the first hero; the other heroes play themselves. Hold a hand over a card to pick a game.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>${css}</style>
 <div id="ww"></div>
