@@ -11,6 +11,7 @@ import { Avatar, COACH } from '../avatar.js';
 
 const D = Math.PI / 180, RISE = 1.9;
 const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
+const CAM = 13; // how far the camera stands from the players
 const P = (aL, aR, o = {}) => ({ a: [aL, aR], c: 0, l: 0, s: 0, legs: [{ dx: 0, lift: 0 }, { dx: 0, lift: 0 }], ...o });
 const DOWN = [18, 12], HIP = [50, -100];
 
@@ -168,12 +169,25 @@ const clearSide = (app, who) => { const xs = app.tracker.players.filter(p => p &
 export class Coach {
   constructor(app, accent) {
     this.app = app; this.rig = new Rig(); this.holder = new THREE.Group(); this.holder.position.z = -4.5; app.root.add(this.holder);
-    this.avatar = new Avatar({ ...COACH, accent, shoe: accent }); this.holder.add(this.avatar.group); this.h = 4.8; this.rise = RISE; this.wide = 1; this.x = 0; this.P = null;
+    this.avatar = new Avatar({ ...COACH, accent, shoe: accent }); this.holder.add(this.avatar.group); this.h = 4.8; this.rise = RISE; this.wide = 1; this.x = 0; this.P = null; this.roam = false; this.spotX = this.vx = this.stay = 0;
     const riser = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.1, RISE, 40), sceneToon(0xffffff, { map: riserTex(accent) }));
     this.riser = riser; this.holder.add(riser); inkGroup(riser);
     this.rim = new THREE.Mesh(new THREE.TorusGeometry(2.62, 0.07, 8, 60), new THREE.MeshBasicMaterial({ color: accent })); this.rim.rotation.x = Math.PI / 2; this.holder.add(this.rim);
   }
+  // Nobody can copy a teacher they are standing in front of: she glides, riser and all, to
+  // the widest gap between the players, and only when the gap is clearly better than hers.
+  makeRoom(dt) {
+    const k = CAM / (CAM + 4.5), xs = this.app.tracker.players.filter(Boolean).map(p => p.j.hipC.x);
+    const room = (x) => Math.min(2.6, ...xs.map(q => Math.abs(q - x * k))) - Math.abs(x) * 0.06;
+    let best = 0; for (const x of [2.9, -2.9, 5.2, -5.2]) if (room(x) > room(best) + 0.05) best = x;
+    this.stay = best !== this.spotX && room(best) > room(this.spotX) + 0.6 ? this.stay + dt : 0;
+    if (this.stay > 0.8 || this.placed === undefined) { this.spotX = best; this.stay = 0; }
+    const h = this.holder.position; if (this.placed === undefined && xs.length) { this.placed = true; h.x = this.spotX; }
+    const d = this.spotX - h.x; this.vx += (clamp(d * 3, -5, 5) - this.vx) * Math.min(1, dt * 10); h.x += this.vx * dt;
+  }
+  get headAt() { const h = this.rig.j.head; return { x: h.x + this.holder.position.x, y: h.y }; }
   update(pose, dt, t) {
+    if (this.roam) this.makeRoom(dt);
     const floor = this.app.floorY, R = this.rise; this.riser.position.set(this.x, floor + R / 2, 0); this.riser.scale.set(this.wide, R / RISE, this.wide); this.rim.position.set(this.x, floor + R + 0.02, 0);
     const step = Math.floor(t * 12); // the coach is animated "on twos", like a comic in motion
     if (step !== this.step || !this.P) {
@@ -190,13 +204,13 @@ class DanceBase {
     this.app = app; this.genre = GENRES[opts.genre || 'pop'];
     this.lesson = opts.lesson != null ? ((opts.lesson % this.genre.lessons.length) + this.genre.lessons.length) % this.genre.lessons.length : lessonOf(this.genre);
     this.moves = this.pickMoves().map(id => MOVES[id]);
-    this.coach = new Coach(app, this.genre.accent); this.clock = 0; this.b0 = null; this.done = false; this.lastBeat = -1; this.idlePose = P(DOWN, DOWN);
+    this.coach = new Coach(app, this.genre.accent); this.coach.roam = true; this.clock = 0; this.b0 = null; this.done = false; this.lastBeat = -1; this.idlePose = P(DOWN, DOWN);
   }
   pickMoves() { return this.genre.lessons[this.lesson]; }
   beatNow() { const a = this.app.audio; return a.ready && a.track ? a.beat : this.clock * (a.bpm / 60); }
   idle(dt, t) { this.clock += dt; this.coach.update(poseAt(this.moves[0], this.beatNow()), dt, t); }
   start() { this.b0 = Math.ceil((this.beatNow() + 0.5) / 4) * 4; }
-  lookTarget() { return { x: this.coach.rig.j.head.x, y: this.coach.rig.j.head.y }; }
+  lookTarget() { return this.coach.headAt; }
   dispose() { this.coach.avatar.dispose(); }
 }
 
@@ -354,7 +368,7 @@ export class DanceBattle extends DanceBase {
     const f = beat - Math.floor(beat), bi = Math.floor(beat), onBeat = this.lastBeat !== bi; if (onBeat) this.lastBeat = bi;
 
     // spotlight follows whoever has the floor
-    let sx = null; if (tn?.who === 'cpu') sx = 0; else if (act.length === 1) sx = act[0].j.hipC.x;
+    let sx = null; if (tn?.who === 'cpu') sx = this.coach.holder.position.x; else if (act.length === 1) sx = act[0].j.hipC.x;
     if (sx !== null) { this.spotX += (sx - this.spotX) * Math.min(1, dt * 6); const z = tn?.who === 'cpu' ? -4.6 : -0.8, lift = tn?.who === 'cpu' ? this.coach.rise : 0; this.spot.position.set(this.spotX, floor + 11 + lift, z); this.pool.position.set(this.spotX, floor + 0.04 + lift, z + 0.3); this.shine(0.34 + 0.12 * this.app.env.beatPulse); }
     else this.shine(0);
 
