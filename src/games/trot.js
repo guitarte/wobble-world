@@ -134,7 +134,7 @@ export class TurboTrot {
     if (!playing || !p) return {};
     const L = this.lanes[p.slot]; if (!L || L.time !== null) return { arms: [[150, 10], [150, 10]] };
     const up = Math.sin(t * [4.2, 3.5, 4.6, 3.1][i] * Math.PI + i) > 0, next = L.hurdles.find(h => h.state < 2);
-    return { legs: [{ lift: up ? 0.2 : 0 }, { lift: up ? 0 : 0.2 }], arms: [[up ? 14 : 44, 80], [up ? 44 : 14, 80]], jump: !!next && next.at - L.dist < 0.6 + L.v * 0.12 && (i !== 1 || next.at !== 62), followPointer: false, snap: 20 };
+    return { legs: [{ lift: up ? 0.2 : 0 }, { lift: up ? 0 : 0.2 }], arms: [up ? [24, 128] : [30, 26], up ? [30, 26] : [24, 128]], jump: !!next && next.at - L.dist < 0.6 + L.v * 0.12 && (i !== 1 || next.at !== 62), followPointer: false, snap: 20 };
   }
   dispose() { for (const s in this.lanes) this.lanes[s].g.removeFromParent(); for (const o of this.flowers) o.visible = true; }
 }

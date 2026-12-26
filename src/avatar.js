@@ -372,7 +372,7 @@ export class Avatar {
       const fu = fore(sh, el, 0.53), ff = fore(el, wr, 0.47); ease('el' + s, Math.max(cz * 0.9 + 0.03 * S + fu * 0.75, front(el) - 0.10 * S)); ease('wr' + s, Math.max(this.dz['el' + s] + 0.04 * S + ff * 0.85, front(wr)));
       const hang = smooth((sh.y - el.y) / S, 0.05, 0.5), sgn = i ? 1 : -1; tB.set(sh.x - sgn * (0.02 + 0.045 * hang) * S, sh.y - 0.055 * hang * S, 0); flat(P['sh' + s], tB, cz * 0.9); flat(P['el' + s], el, this.dz['el' + s]); flat(P['wr' + s], wr, this.dz['wr' + s]);
       const hp = j['hip' + s], kn = j['kn' + s], an = j['an' + s], ft = fore(hp, kn, 0.80), fs = fore(kn, an, 0.80); ease('kn' + s, 0.02 * S + ft * 0.85); ease('an' + s, this.dz['kn' + s] - fs * 0.75);
-      flat(P['hip' + s], hp, 0); flat(P['kn' + s], kn, this.dz['kn' + s]); flat(P['an' + s], an, this.dz['an' + s]);
+      flat(P['hip' + s], hp, 0); flat(P['kn' + s], kn, this.dz['kn' + s]); flat(P['an' + s], an, this.dz['an' + s]); P['an' + s].y = Math.max(P['an' + s].y, an.y, rig.floorY + 0.19 * S); // the soles stand on the floor, never in it
     }
     // standing easy: the weight settles on one leg, the hips tip, the other knee softens. Gone the moment they move.
     this.calm = lerp(this.calm ?? 1, smooth(0.32 - rig.energy, 0, 0.22) * smooth(0.25 - Math.abs(j.anL.y - j.anR.y) / S, 0, 0.15), Math.min(1, dt * 3)); if (this.calm > 0.01) {
