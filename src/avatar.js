@@ -9,11 +9,7 @@ import { heroGeometry, pieceGeometry, hairTriangles, BONE, REST, SLOT } from './
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep;
 const CAM_D = 13;
 
-const AURA = (() => {
-  const s = new THREE.Shape(), n = 13;
-  for (let i = 0; i < n * 2; i++) { const a = i / (n * 2) * Math.PI * 2 - Math.PI / 2, up = Math.max(0, Math.sin(a)), r = i % 2 ? 0.58 + up * 0.1 : 0.82 + ((i * 5) % 7) * 0.035 + up * 0.22; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
-  return new THREE.ShapeGeometry(s);
-})();
+
 
 // A hero is plain data: colours, a hair style, an emblem and optional extras.
 //   hairStyle: spikes | tails | quiff | flow | afro | mohawk | bob | pony | buns | cap
@@ -172,7 +168,7 @@ const HERO_FS = `varying vec3 vN, vV, vRest; varying float vAo; flat varying vec
   uniform sampler2D uFace, uEyes, uMask, uFringe, uCloth; uniform vec2 uLook; uniform vec3 uAcc, uAccS, uTip, uTipS; uniform float uFlash, uCut, uShine;
   void main(){
     vec3 n = normalize(vN), v = normalize(vV); vec3 col = vC, sh = vS; float bias = (vAo - 0.86) * 1.15; float id = floor(vId + 0.5);
-    vec3 q = (vRest - vec3(0.0, ${REST.HEAD_Y}, ${REST.HEAD_Z})) / ${REST.R}; float extra = 0.0; vec4 over = vec4(0.0);
+    vec3 q = (vRest - vec3(0.0, ${REST.HEAD_Y}, ${REST.HEAD_Z})) / ${REST.R}; float extra = 0.0, plain = id == 0.0 ? 1.0 : 0.0; vec4 over = vec4(0.0);
     if (id == 1.0) { // the top: print, badge and a stripe down each sleeve
       vec2 uv = vec2((vRest.x - (${CLOTH.x0})) / ${(CLOTH.x1 - CLOTH.x0).toFixed(3)}, (vRest.y - (${CLOTH.y0})) / ${(CLOTH.y1 - CLOTH.y0).toFixed(3)}); if (vRest.z > 0.02 && uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) over = texture2D(uCloth, uv);
       float ax = abs(vRest.x), st = abs(vRest.z); float w = fwidth(st) + 0.001;
@@ -181,10 +177,10 @@ const HERO_FS = `varying vec3 vN, vV, vRest; varying float vAo; flat varying vec
       float ax = abs(vRest.x), st = abs(vRest.z + 0.004), w = fwidth(st) + 0.001; if (ax > ${(REST.HIPX + 0.04).toFixed(3)} && vRest.y < 0.0) { float k = 1.0 - smoothstep(0.024 - w, 0.024 + w, st); col = mix(col, uAcc, k); sh = mix(sh, uAccS, k); }
     } else if (id == 11.0) { // the face
       if (q.z > 0.1) { vec2 uv = q.xy * 0.5 + 0.5; float fr = texture2D(uFringe, uv).r; bias -= fr * 1.6; vec4 f = texture2D(uFace, uv), e = texture2D(uEyes, uv - uLook); float m = texture2D(uMask, uv).r; f.rgb = mix(f.rgb, e.rgb, e.a * m); over = f; extra = 0.25; }
-      bias += 0.34;
+      bias += 0.34 + 0.45 * smoothstep(-0.25, -0.75, q.y); plain = 1.0;
     } else if (id == 8.0) { float far = smoothstep(1.28, 2.1, length(q * vec3(1.0, 0.8, 1.0))); col = mix(col, uTip, far); sh = mix(sh, uTipS, far); }
     float ndl = dot(n, uLight) + bias; float lit = litAmt(ndl);
-    vec3 A = col * uKey, S = dotted(sh * uAmb, lit, ndl); vec3 c = mix(S, A, lit);
+    vec3 A = col * uKey, S = plain > 0.5 ? sh * mix(uAmb, vec3(1.0), 0.7) : dotted(sh * uAmb, lit, ndl); vec3 c = mix(S, A, lit);
     if (id == 8.0) { // a band of shine across the hair, broken up like brush strokes
       vec3 d = normalize(q - vec3(0.0, 0.1, -0.04)), ax = normalize(vec3(-0.30, 0.86, 0.50)); float e = dot(d, ax), ph = atan(dot(d, vec3(1.0, 0.2, 0.0)), dot(d, vec3(0.0, -0.45, 0.85)));
       float tz = abs(fract(ph * 3.1) - 0.5) * 2.0, t2 = abs(fract(ph * 7.3 + 0.3) - 0.5) * 2.0, top = 0.955 - 0.012 * t2, bot = 0.90 - 0.055 * tz * tz - 0.02 * t2, w = fwidth(e) + 0.003; float s = smoothstep(bot - w, bot + w, e) * (1.0 - smoothstep(top - w, top + w, e)) * step(length(q), 1.55); c = mix(c, mix(A, mix(uTip, vec3(1.0), 0.6), 0.62), s * uShine); }
@@ -206,6 +202,19 @@ const INK_FS = `varying vec3 vI; uniform float uFlash; void main(){ gl_FragColor
 }`;
 // The cast shadow: the whole body pressed flat onto the floor along the light.
 const SHADOW_VS = `${SKINV} uniform float uFloor; void main(){ vec4 w = modelMatrix * (bones() * vec4(rest(), 1.0)); float h = max(0.0, w.y - uFloor); w.x += h * 0.42; w.z -= h * 0.62; w.y = uFloor + 0.03; gl_Position = projectionMatrix * viewMatrix * w; if (hidden() > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 0.0); }`;
+// The power aura: flames that hug the hero's outline and lick upward. The outline is ten round
+// bars from joint to joint; heat rises from them. Drawn on twos, twelve poses a second, the way
+// flames are animated by hand.
+const AURA_VS = `uniform vec4 uBox; varying vec2 vP; void main(){ vP = uBox.xy + uv * uBox.zw; vec4 w = modelMatrix * vec4(vP, 0.0, 1.0); w.xy *= (13.0 - w.z) / 13.0; gl_Position = projectionMatrix * viewMatrix * w; }`;
+const AURA_FS = `uniform vec4 uCap[10]; uniform float uRad[10]; uniform float uT, uS, uGrow; uniform vec3 uC, uC2, uInk; varying vec2 vP;
+  float hh(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1.0, 0.0)), f.x), mix(hh(i + vec2(0.0, 1.0)), hh(i + vec2(1.0, 1.0)), f.x), f.y); }
+  void main(){ vec2 p = vP / uS; float wob = n2(vec2(p.x * 1.6, p.y * 1.1 - uT * 2.2)) - 0.5; p.x += wob * 0.16; float d = 9.0, rise = 0.0;
+    for (int i = 0; i < 10; i++) { vec2 a = uCap[i].xy, b = uCap[i].zw, ab = b - a; float h = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-5), 0.0, 1.0); vec2 v = p - a - ab * h; float up = max(v.y, 0.0); if (v.y > 0.0) v.y *= 0.46; float k = length(v) - uRad[i]; float m = clamp(0.5 + 0.5 * (d - k) / 0.16, 0.0, 1.0); d = mix(d, k, m) - 0.16 * m * (1.0 - m); rise = mix(rise, up, m); }
+    float n = abs(n2(vec2(p.x * 3.6, p.y * 1.25 - uT * 4.2)) * 2.0 - 1.0) * 0.7 + n2(vec2(p.x * 8.0 + 3.0, p.y * 2.2 - uT * 6.4)) * 0.3; float soft = d + (n2(vec2(p.x * 2.6 + 9.0, p.y * 1.3 - uT * 3.4)) - 0.45) * (0.10 + 0.34 * min(rise, 1.0)); float f = d + (n - 0.36) * (0.12 + 0.50 * min(rise, 1.0)); f /= max(uGrow, 0.05); float w = fwidth(f) * 0.8 + 0.002;
+    if (f > 0.262) discard; float edge = (0.262 - f) / max(length(vec2(dFdx(f), dFdy(f))), 1e-5) * length(vec2(dFdx(p.x), dFdy(p.y))) * 0.7071; vec3 c = mix(uC2, uC, smoothstep(0.085 - w, 0.085 + w, max(soft, f - 0.10))); float ew = fwidth(p.x) + 1e-4; c = mix(uInk, c, smoothstep(0.026 - ew, 0.026 + ew, edge)); gl_FragColor = vec4(c, 1.0);
+    #include <colorspace_fragment>
+  }`;
 // The reflection in a polished floor: the body hung upside down below it, fading as it goes.
 const MIRROR_VS = `${SKINV} uniform float uFloor; uniform vec3 uPal[14], uPalS[14], uLight; varying vec4 vC; void main(){ mat4 b = bones(); vec4 w = modelMatrix * (b * vec4(rest(), 1.0)); float dn = w.y - uFloor; vec3 n = normalize(mat3(b) * aN.xyz); int i = int(aInfo.x + 0.5); vC = vec4(mix(uPalS[i], uPal[i], smoothstep(-0.1, 0.3, dot(n, uLight))), dn); w.y = uFloor - dn; gl_Position = projectionMatrix * viewMatrix * w; if (hidden() > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 0.0); }`;
 const MIRROR_FS = `varying vec4 vC; uniform float uGloss; void main(){ gl_FragColor = vec4(vC.rgb, uGloss * (1.0 - smoothstep(0.0, 3.4, vC.a)) * step(0.0, vC.a)); 
@@ -284,9 +293,8 @@ export class Avatar {
     this.look = new THREE.Vector2(); this.glance = new THREE.Vector2(); this.glanceT = 1; this.breath = Math.random() * 6; this.landQ = 0; this.handT = [0, 0];
     this.P = {}; for (const s of SIDE) for (const k of ['sh', 'el', 'wr', 'hip', 'kn', 'an']) this.P[k + s] = new V3(); this.P.chest = new V3(); this.P.hip = new V3(); this.dz = { elL: 0, elR: 0, wrL: 0, wrR: 0, knL: 0, knR: 0, anL: 0, anR: 0, chest: 0 }; this.zref = {}; this.q = { pelvis: new THREE.Quaternion(), chest: new THREE.Quaternion() };
     // the power aura: a jagged flare behind a hero who is on a streak
-    this.heat = 0; this.aura = new THREE.Group(); this.aura.visible = false; this.group.add(this.aura);
-    const flare = (color, sc, z, op) => { const m = new THREE.Mesh(AURA, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false })); m.scale.setScalar(sc); m.position.z = z; this.aura.add(m); return m; };
-    this.auraParts = [flare(INK, 1.07, -0.02, 0.9), flare(tint(H.accent, 0xffd23f, 0.35), 1, -0.01, 0.92), flare(0xfff3b0, 0.7, 0, 0.95)];
+    this.heat = 0; this.aura = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ vertexShader: AURA_VS, fragmentShader: AURA_FS, uniforms: { uBox: { value: new THREE.Vector4() }, uCap: { value: Array.from({ length: 10 }, () => new THREE.Vector4()) }, uRad: { value: [0.28, 0.44, 0.10, 0.08, 0.10, 0.08, 0.12, 0.07, 0.12, 0.07] }, uT: { value: 0 }, uS: { value: 1 }, uGrow: { value: 0 }, uC: { value: tint(H.accent, 0xffb52e, 0.25) }, uC2: { value: C(0xfff4b8) }, uInk: { value: C(INK) } } }));
+    this.aura.visible = false; this.aura.frustumCulled = false; this.group.add(this.aura);
   }
   // everything that trails, hung from the head or the neck
   hang(style) {
@@ -404,13 +412,14 @@ export class Avatar {
     // power aura, drawn on twos so it crackles like ink
     const hot = this.heat > 0.02; this.aura.visible = hot;
     if (hot) {
-      const f = Math.floor(t * 11), wob = ((f * 7) % 5) / 5, k = Math.min(1, this.heat);
-      this.aura.position.set((j.chest.x + j.hipC.x) / 2, (j.chest.y + j.hipC.y) / 2 + 0.25 * S, -0.6 * S); this.aura.scale.set(S * 1.3 * k * (1 + wob * 0.08), S * 2.2 * k * (1 + (1 - wob) * 0.1), 1); this.aura.rotation.z = (f % 2 ? 0.05 : -0.05) + roll * 0.3; this.auraParts[2].rotation.z = f % 3 * 0.12; this.auraParts[1].rotation.z = -(f % 2) * 0.09;
+      const U = this.aura.material.uniforms, G = this.group.position, gs = this.group.scale, cap = (i, a, b) => { const x0 = (G.x + a.x * gs.x) / Sg, y0 = (G.y + a.y * gs.y) / Sg, x1 = (G.x + b.x * gs.x) / Sg, y1 = (G.y + b.y * gs.y) / Sg; U.uCap.value[i].set(x0, y0, x1, y1); lo.x = Math.min(lo.x, x0, x1); lo.y = Math.min(lo.y, y0, y1); hi.x = Math.max(hi.x, x0, x1); hi.y = Math.max(hi.y, y0, y1); }, Sg = S * sc, lo = { x: 1e9, y: 1e9 }, hi = { x: -1e9, y: -1e9 };
+      cap(0, P.hip, P.chest); cap(1, tA.set(hx, hy, 0), tA); let n = 2; for (const s of SIDE) { cap(n++, P['sh' + s], P['el' + s]); cap(n++, P['el' + s], P['wr' + s]); } for (const s of SIDE) { cap(n++, P['hip' + s], P['kn' + s]); cap(n++, P['kn' + s], P['an' + s]); }
+      U.uS.value = Sg; U.uT.value = Math.floor(t * 12) / 12; U.uGrow.value = Math.min(1, this.heat); U.uBox.value.set((lo.x - 0.8) * Sg, (lo.y - 0.5) * Sg, (hi.x - lo.x + 1.6) * Sg, (hi.y - lo.y + 2.7) * Sg); this.aura.position.z = -0.75 * S;
     }
     const lift = Math.max(0, Math.min(j.anL.y, j.anR.y) - rig.floorY); this.shadowM.uniforms.uFloor.value = rig.floorY; this.shadowM.uniforms.uA.value = 0.36 / (1 + lift * 0.3);
     this.mirA.visible = this.mirB.visible = LOOK.uGloss.value > 0.01; const cu = this.contact.material.uniforms; cu.uS.value = S * sc; for (let i = 0; i < 2; i++) { const a = P['an' + SIDE[i]], up2 = clamp((j['an' + SIDE[i]].y - rig.floorY) / S - 0.12, 0, 1); cu.uFt.value[i].set(this.group.position.x + a.x * sc * lx, 0, a.z * sc, 0.62 * (1 - smooth(up2, 0, 0.45))); }
   }
 
-  dispose() { this.group.removeFromParent(); this.mat.dispose(); this.inkM.dispose(); this.shadowM.dispose(); this.contact.material.dispose(); this.mirA.material.dispose(); this.mirB.material.dispose(); this.crownM?.dispose(); this.crownI?.dispose(); for (const m of this.auraParts) m.material.dispose(); for (const s of this.strands) s.dispose(); }
+  dispose() { this.group.removeFromParent(); this.mat.dispose(); this.inkM.dispose(); this.shadowM.dispose(); this.contact.material.dispose(); this.mirA.material.dispose(); this.mirB.material.dispose(); this.crownM?.dispose(); this.crownI?.dispose(); this.aura.material.dispose(); this.aura.geometry.dispose(); for (const s of this.strands) s.dispose(); }
 }
 const EU = new THREE.Euler(), lerp = (a, b, k) => a + (b - a) * k;

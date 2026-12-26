@@ -47,6 +47,16 @@ class Dots {
   clear() { this.life.fill(0); }
 }
 
+const SHOCK_VS = `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const SHOCK_FS = `uniform vec3 uC; uniform float uK, uSeed, uR; varying vec2 vP;
+  void main(){ float r = length(vP), a = atan(vP.y, vP.x), px = fwidth(r) + 0.0005;
+    float s = sin(a * 3.0 + uSeed) * 0.5 + sin(a * 7.0 - uSeed * 2.3) * 0.3 + sin(a * 13.0 + uSeed * 3.1) * 0.2;  // where the brush pressed
+    float w = (0.155 * (1.0 - uK * 0.75) * (0.62 + 0.5 * s) - 0.075 * uK) / max(0.6, uR * 0.62), d = abs(r - 0.96 - s * 0.018) - w * 0.5, ink = 0.030 / max(0.5, uR); if (w < 0.004) discard;
+    float body = smoothstep(px, 0.0, d), line = smoothstep(px, 0.0, d - ink * smoothstep(0.0, 0.03, w)); if (line < 0.01) discard;
+    vec3 c = mix(vec3(0.0104, 0.0049, 0.0273), mix(uC, vec3(1.0), 0.65 * step(r, 0.955 + s * 0.018)), body); gl_FragColor = vec4(c, line);
+    #include <colorspace_fragment>
+  }`;
+
 function burstShape(n, r2, jitter) {
   const s = new THREE.Shape();
   for (let i = 0; i < n * 2; i++) { const a = i / (n * 2) * Math.PI * 2, r = i % 2 ? r2 : 1 - ((i * 7) % 5) * jitter; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
@@ -98,12 +108,11 @@ export class FX {
     this.conf.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.conf.frustumCulled = false; this.conf.count = 0;
     this.cData = []; this.dummy = new THREE.Object3D(); scene.add(this.conf);
 
-    // --- shock rings: a flat coloured band with ink on both edges
-    this.rings = []; const rg = new THREE.RingGeometry(0.925, 1, 48), rk = new THREE.RingGeometry(0.9, 1.028, 48);
+    // --- shock rings: a brushed band that thins and breaks into strokes as it spreads
+    this.rings = []; const rq = new THREE.PlaneGeometry(2.3, 2.3);
     for (let i = 0; i < MAXR; i++) {
-      const m = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }));
-      const k = new THREE.Mesh(rk, new THREE.MeshBasicMaterial({ color: INK, transparent: true, depthWrite: false, side: THREE.DoubleSide })); k.position.z = -0.01; m.add(k);
-      m.visible = false; m.renderOrder = 7; k.renderOrder = 6; m.userData = { t: 0, dur: 1, r0: 0, r1: 1, ink: k }; scene.add(m); this.rings.push(m);
+      const m = new THREE.Mesh(rq, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uC: { value: new THREE.Color() }, uK: { value: 0 }, uSeed: { value: i * 1.7 }, uR: { value: 1 } }, vertexShader: SHOCK_VS, fragmentShader: SHOCK_FS }));
+      m.visible = false; m.renderOrder = 7; m.userData = { t: 0, dur: 1, r0: 0, r1: 1 }; scene.add(m); this.rings.push(m);
     }
     this.ringI = 0;
 
@@ -111,10 +120,10 @@ export class FX {
     this.bursts = []; const bg = [burstShape(9, 0.5, 0.06), burstShape(12, 0.62, 0.04)];
     for (let i = 0; i < MAXB; i++) {
       const g = new THREE.Group(); const geo = bg[i % 2];
-      const ink = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: INK, depthWrite: false })); ink.scale.setScalar(1.16);
-      const mid = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ depthWrite: false })); mid.position.z = 0.01;
-      const core = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, depthWrite: false })); core.position.z = 0.02; core.scale.setScalar(0.55); core.rotation.z = 0.3;
-      g.add(ink, mid, core); g.visible = false; g.userData = { t: 0, size: 1, mid }; g.traverse(o => { o.renderOrder = 8; }); scene.add(g); this.bursts.push(g);
+      const ink = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: INK, depthWrite: false, depthTest: false })); ink.scale.setScalar(1.16);
+      const mid = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ depthWrite: false, depthTest: false })); mid.position.z = 0.01;
+      const core = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, depthWrite: false, depthTest: false })); core.position.z = 0.02; core.scale.setScalar(0.55); core.rotation.z = 0.3;
+      g.add(ink, mid, core); g.visible = false; g.userData = { t: 0, size: 1, mid }; ink.renderOrder = 8; mid.renderOrder = 8.1; core.renderOrder = 8.2; scene.add(g); this.bursts.push(g);
     }
     this.burstI = 0;
     this.swooshes = new Map();
@@ -136,7 +145,7 @@ export class FX {
   }
   ring(p, color, r1 = 2, dur = 0.5, r0 = 0.2) {
     const m = this.rings[this.ringI]; this.ringI = (this.ringI + 1) % MAXR; this.mark(p.x);
-    m.position.set(p.x, p.y, (p.z ?? 0) + 0.2); m.material.color.set(color); m.visible = true; m.userData.t = 0; m.userData.dur = dur; m.userData.r0 = r0; m.userData.r1 = r1;
+    m.position.set(p.x, p.y, (p.z ?? 0) + 0.2); m.material.uniforms.uC.value.set(color); m.material.uniforms.uSeed.value = Math.random() * 40; m.visible = true; m.userData.t = 0; m.userData.dur = dur; m.userData.r0 = r0; m.userData.r1 = r1;
   }
   // The classic comic impact: a jagged starburst that snaps in and out.
   pow(p, color = 0xffd23f, size = 1) {
@@ -212,7 +221,7 @@ export class FX {
     for (const m of this.rings) {
       if (!m.visible) continue; const u = m.userData; u.t += dt; const k = Math.floor(u.t / u.dur * 7) / 7; // on twos
       if (u.t >= u.dur) { m.visible = false; continue; }
-      const e = 1 - Math.pow(1 - k, 3); m.scale.setScalar(u.r0 + (u.r1 - u.r0) * e); m.material.opacity = u.ink.material.opacity = k > 0.7 ? 0.45 : 1;
+      const e = 1 - Math.pow(1 - k, 3); m.scale.setScalar(u.r0 + (u.r1 - u.r0) * e); m.material.uniforms.uK.value = k; m.material.uniforms.uR.value = m.scale.x;
     }
     for (const g of this.bursts) {
       if (!g.visible) continue; const u = g.userData; u.t += dt; const f = Math.floor(u.t * 14);

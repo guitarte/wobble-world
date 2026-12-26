@@ -5,7 +5,8 @@
 // so every track plays differently, and it gets busier as the song goes on.
 import * as THREE from 'three';
 import { toonMat } from '../toon.js';
-import { rnd, pick, clamp, hex, GEO, INKS, INK_THIN, whiteM, inkM, flat, glowM, inked } from './kit.js';
+import { halo, Ring, rbox } from '../props.js';
+import { rnd, pick, clamp, hex, GEO, INKS, INK_THIN, whiteM, flat, inked } from './kit.js';
 
 const PADS = [[-1, 1], [1, 1], [-1, 0], [1, 0]];       // where the pads sit around a player: side, high or low
 const SIDE_COL = [0xff4fa3, 0x23e6ff], GOLD = 0xffd23f;
@@ -13,26 +14,22 @@ const FAR = -17, NEAR = 0.35;                          // a star starts far back
 const WIN = { perfect: 0.13, great: 0.26, ok: 0.4 };   // timing windows, in beats
 const TRACKS = ['pop', 'kpop', 'hiphop', 'funk', 'arcade'];
 const WORDS = { perfect: ['PERFECT!', 'NAILED IT!', 'BOOM!'], great: ['GREAT!', 'NICE!'], ok: ['OK!', 'GOOD'] };
-const BAR = new THREE.BoxGeometry(1, 0.22, 0.22);
+const BAR = rbox(1, 0.22, 0.22, 0.08);
 
 const STAR_M = new Map(); // a star's materials never change, so each colour's are shared by every star
-const starMats = (color) => { if (!STAR_M.has(color)) STAR_M.set(color, { m: toonMat(color, { rim: 0xffffff, rimAmt: 0.9 }), glow: glowM(color, 0.35), gold: glowM(GOLD, 0.8) }); return STAR_M.get(color); };
+const starMats = (color) => { if (!STAR_M.has(color)) STAR_M.set(color, toonMat(color, { rim: 0xffffff, rimAmt: 0.9 })); return STAR_M.get(color); };
 function makeStar(color, gold) {
-  const M = starMats(color), g = new THREE.Group(), m = M.m;
-  const s = inked(GEO.star, m, INKS); s.scale.set(0.8, 0.8, 1); g.add(s);
-  const c = new THREE.Mesh(GEO.disc, whiteM); c.scale.setScalar(0.16); c.position.z = 0.17; g.add(c);
-  if (gold) { const h = new THREE.Mesh(GEO.ring, M.gold); h.scale.setScalar(0.95); g.add(h); }
-  const glow = new THREE.Mesh(GEO.disc, M.glow); glow.scale.setScalar(0.85); glow.position.z = -0.1; g.add(glow);
+  const g = new THREE.Group(), m = starMats(color), s = inked(GEO.star, m, INKS); s.scale.setScalar(0.82); g.add(s);
+  const c = new THREE.Mesh(GEO.star, whiteM); c.scale.set(0.36, 0.36, 0.3); c.position.z = 0.30; g.add(c);
+  const glow = halo(color, 0.75, 1.7); glow.position.z = -0.25; g.add(glow);
+  if (gold) { const r = new Ring(GOLD, { w: 0.12, look: 1 }); r.scale.setScalar(1.05); r.position.z = -0.1; g.add(r); }
   g.userData = { m, glow }; return g;
 }
 function makePad(color) {
-  const g = new THREE.Group();
-  const ring = new THREE.Mesh(GEO.ring, flat(color, { transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide })); g.add(ring);
-  const back = new THREE.Mesh(GEO.disc, flat(color, { transparent: true, opacity: 0.16, depthWrite: false })); back.position.z = -0.02; g.add(back);
-  const ink = new THREE.Mesh(GEO.ring, flat(0x140c2a, { transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide })); ink.scale.setScalar(1.08); ink.position.z = -0.01; g.add(ink);
+  const g = new THREE.Group(), ring = new Ring(color, { w: 0.17, fill: 0.14 }); g.add(ring);
   // the approach ring: shrinks onto the pad as the next star arrives
-  const app = new THREE.Mesh(GEO.ring, flat(0xffffff, { transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })); app.position.z = 0.02; g.add(app);
-  g.userData = { ring, back, app }; return g;
+  const app = new Ring(0xffffff, { w: 0.09, look: 1 }); app.position.z = 0.02; g.add(app);
+  g.userData = { ring, app }; return g;
 }
 
 export class BeatBurst {
@@ -216,9 +213,9 @@ export class BeatBurst {
         const u = pad.userData; let soon = 9;
         for (const n of this.notes) if (n.L === L && n.pad === i && n.gone === undefined) soon = Math.min(soon, n.b - now);
         const near = soon < 9 ? clamp(1 - soon / this.lead, 0, 1) : 0;
-        u.app.material.opacity = soon < this.lead ? 0.25 + 0.6 * near : 0; u.app.scale.setScalar(1 + (1 - near) * 1.4);
-        u.back.material.opacity = 0.14 + near * 0.3 + L.flash[i] * 0.5; pad.scale.setScalar(0.5 * L.S * (1 + pulse * 0.08 + L.flash[i] * 0.3));
-        u.ring.material.color.set(L.flash[i] > 0.1 ? 0xffffff : SIDE_COL[i % 2]);
+        u.app.on = soon < this.lead ? Math.min(1, near * 2.2) : 0; u.app.scale.setScalar(1 + (1 - near) * 1.4);
+        u.ring.fill = 0.12 + near * 0.22 + L.flash[i] * 0.5; pad.scale.setScalar(0.5 * L.S * (1 + pulse * 0.08 + L.flash[i] * 0.3));
+        u.ring.color.set(L.flash[i] > 0.1 ? 0xffffff : SIDE_COL[i % 2]);
       });
     }
   }

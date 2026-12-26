@@ -2,17 +2,13 @@
 // with any part of your body before they hit the shield, and step out of the
 // way of the dark void mines. Everyone shares the shield.
 import * as THREE from 'three';
-import { toonMat, inkMat, inked, INK } from '../toon.js';
+import { toonMat, inkMat, inked } from '../toon.js';
+import { rockG, flameG, starG, face, halo, Ring } from '../props.js';
 
-const sph = new THREE.SphereGeometry(1, 20, 14);
-const ringGeo = new THREE.RingGeometry(0.86, 1, 48), ringInk = new THREE.RingGeometry(0.8, 1.06, 48);
-const mineGeo = new THREE.IcosahedronGeometry(1, 1);
-const spikeGeo = new THREE.ConeGeometry(0.22, 0.7, 6); spikeGeo.translate(0, 0.35, 0);
-const flameGeo = new THREE.ConeGeometry(0.8, 2.6, 10); flameGeo.translate(0, 1.3, 0); flameGeo.rotateX(-Math.PI / 2); // points away from the screen
-const disc = new THREE.CircleGeometry(1, 16);
-const INKC = inkMat(0.05), inkM = new THREE.MeshBasicMaterial({ color: INK }), whiteM = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const spikeGeo = new THREE.ConeGeometry(0.2, 0.62, 12); spikeGeo.translate(0, 0.3, 0);
+const INKC = inkMat(0.05);
 const MATS = {};
-const mats = (type, color) => (MATS[type] = MATS[type] || { body: toonMat(color, { rim: 0xffffff }), tail: toonMat(new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.5)), dark: toonMat(0x3a1560, { rim: 0xff3d7f }) });
+const mats = (type, color) => (MATS[type] = MATS[type] || { body: toonMat(color, { rim: 0xffffff, spec: type === 'gold' ? 1 : 0 }), tail: toonMat(new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.55), { spec: 0, side: THREE.DoubleSide }), hot: new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }), dark: toonMat(0x46207a, { rim: 0xff3d7f, spec: 0 }) });
 const UP = new THREE.Vector3(0, 1, 0);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -41,20 +37,18 @@ export class CometKeeper {
     const g = new THREE.Group();
     const M = mats(type, K.color);
     if (type === 'mine') {
-      g.add(inked(mineGeo, M.dark, INKC));
-      for (let i = 0; i < 9; i++) { const v = new THREE.Vector3(Math.cos(i * 0.7) * (i < 8 ? 1 : 0), Math.sin(i * 0.7) * (i < 8 ? 1 : 0), i < 8 ? 0.15 * (i % 2 ? 1 : -1) : 1).normalize(); const sp = inked(spikeGeo, M.body, INKC); sp.position.copy(v).multiplyScalar(0.85); sp.quaternion.setFromUnitVectors(UP, v); g.add(sp); }
-      for (const sg of [-1, 1]) { const e = new THREE.Mesh(disc, whiteM); e.scale.set(0.24, 0.17, 1); e.position.set(sg * 0.36, 0.1, 1.02); e.rotation.z = -sg * 0.5; g.add(e); const b = new THREE.Mesh(disc, inkM); b.scale.set(0.3, 0.07, 1); b.position.set(sg * 0.36, 0.34, 1.03); b.rotation.z = -sg * 0.6; g.add(b); const k = new THREE.Mesh(disc, inkM); k.scale.setScalar(0.08); k.position.set(sg * 0.33, 0.08, 1.03); g.add(k); }
+      g.add(inked(rockG(2), M.dark, INKC));
+      for (let i = 0; i < 9; i++) { const a = i / 8 * Math.PI * 2, v = i < 8 ? new THREE.Vector3(Math.cos(a), Math.sin(a), 0.12 * (i % 2 ? 1 : -1)).normalize() : new THREE.Vector3(0, 0, -1); const sp = inked(spikeGeo, M.body, INKC); sp.position.copy(v).multiplyScalar(0.86); sp.quaternion.setFromUnitVectors(UP, v); g.add(sp); }
+      face(g, 0.90, 0.02, 0.92, 'angry', 0.30, '#ff3d7f');
     } else {
-      g.add(inked(sph, M.body, INKC));
-      const t1 = inked(flameGeo, M.tail, INKC); t1.position.z = -0.2; g.add(t1);
-      const shine = new THREE.Mesh(disc, whiteM); shine.scale.set(0.3, 0.16, 1); shine.position.set(-0.4, 0.45, 0.82); shine.rotation.z = 0.6; g.add(shine);
+      const rock = inked(type === 'gold' ? starG(0.6) : rockG(1), M.body, INKC); if (type === 'gold') rock.scale.setScalar(1.35); g.add(rock);
+      const t1 = inked(flameG(), M.tail, INKC); t1.scale.set(1.12, 1.12, 1.5); t1.position.z = -0.1; g.add(t1); const t2 = new THREE.Mesh(flameG(), M.hot); t2.scale.set(0.7, 0.7, 1.9); t2.rotation.z = 0.6; t2.position.z = -0.2; g.add(t2);
+      const h = halo(K.color, 0.8, 2.6); h.position.z = -0.6; g.add(h);
     }
     g.scale.setScalar(K.r); this.app.root.add(g);
-    const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: K.color, transparent: true, opacity: 0, depthWrite: false })); ring.position.set(tx, ty, 0.2); ring.renderOrder = 4; this.app.root.add(ring);
-    const rk = new THREE.Mesh(ringInk, new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: 0, depthWrite: false })); rk.position.z = -0.01; rk.renderOrder = 3; ring.add(rk);
-    const dot = new THREE.Mesh(disc, new THREE.MeshBasicMaterial({ color: K.color, transparent: true, opacity: 0.8, depthWrite: false })); dot.scale.setScalar(0.1); ring.add(dot);
+    const ring = new Ring(K.color, { w: 0.12, look: type === 'mine' ? 2 : 1, fill: 0.10, on: 0 }); ring.position.set(tx, ty, 0.2); this.app.root.add(ring);
     const T = this.shower ? 1.7 : lerp(2.8, 1.75, Math.min(1, this.elapsed / 60));
-    const it = { type, K, g, ring, rk, tx, ty, sx: tx * 0.2 + rnd(-14, 14), sy: rnd(4, 22), k: 0, T, slot: p.slot, done: false };
+    const it = { type, K, g, ring, tx, ty, sx: tx * 0.2 + rnd(-14, 14), sy: rnd(4, 22), k: 0, T, slot: p.slot, done: false };
     this.items.push(it); return it;
   }
 
@@ -82,7 +76,7 @@ export class CometKeeper {
       it.g.position.set(x, y, z); if (it.type === 'mine') it.g.rotation.set(0, 0, Math.sin(t * 3 + it.sx) * 0.5); else it.g.rotation.set(Math.atan2(it.ty - it.sy, 90) * -1, Math.atan2(it.tx - it.sx, 90), t * 3);
       if (it.type !== 'mine') for (let n = 0; n < 2; n++) fx.spawn(x + rnd(-0.2, 0.2), y + rnd(-0.2, 0.2), z - 0.5, rnd(-1, 1), rnd(-1, 1), -14, K.color, 0.5, 0.4, 0, 0.5);
       else if (Math.random() < dt * 25) fx.spawn(x, y, z, rnd(-2, 2), rnd(-2, 2), -6, K.color, 0.35, 0.4, 0, 1);
-      it.ring.scale.setScalar(K.hit * (1 + (1 - Math.min(1, k)) * 1.3)); it.ring.material.opacity = it.rk.material.opacity = Math.min(1, k * k * 1.5); it.ring.rotation.z = t * (it.type === 'mine' ? -3 : 1.5);
+      it.ring.scale.setScalar(K.hit * (1 + (1 - Math.min(1, k)) * 1.3)); it.ring.on = (k - 0.10) * 1.6; it.ring.fill = 0.08 + 0.22 * k * k; it.ring.rotation.z = t * (it.type === 'mine' ? -3 : 1.5);
 
       // who is touching the landing spot?
       let who = null, at = null;

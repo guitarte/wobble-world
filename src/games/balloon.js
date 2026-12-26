@@ -3,22 +3,21 @@
 // the team a heart. Made to shine in mirror mode, in your own living room.
 import * as THREE from 'three';
 import { toonMat } from '../toon.js';
+import { balloonG, knotG } from '../props.js';
 import { rnd, pick, clamp, hex, GEO, INKS, INK_THIN, whiteM, flat, inked, addFace, hearts } from './kit.js';
 
 const COLS = [0xff5a78, 0x22d3c5, 0xffc531, 0x9d6bff, 0xff9248, 0x4fd8ff, 0x6fd934];
-const STRING = (() => { const g = new THREE.BoxGeometry(0.035, 0.5, 0.035); g.translate(0, -0.25, 0); return g; })();
+const STRING = (() => { const pts = []; for (let i = 0; i <= 20; i++) { const u = i / 20; pts.push(new THREE.Vector3(Math.sin(u * 11) * 0.07 * (0.3 + u), -u * 1.7, Math.cos(u * 11) * 0.05 * u)); } return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.022, 5); })();
 const SHADOW = flat(0x140c2a, { transparent: true, opacity: 0.3, depthWrite: false });
 const TOUCH = [['haL', 0.36], ['haR', 0.36], ['head', 0.5], ['elL', 0.24], ['elR', 0.24], ['knL', 0.26], ['knR', 0.26], ['ftL', 0.3], ['ftR', 0.3]];
 const WORDS = ['BOP!', 'BOING!', 'BONK!', 'BAP!'];
 
 function makeBalloon(type) {
   const g = new THREE.Group(), color = type === 'gold' ? 0xffd23f : pick(COLS), m = toonMat(color, { rim: 0xffffff, rimAmt: 0.85 });
-  const body = inked(GEO.sph, m, INKS); body.scale.set(1, 1.16, 1); g.add(body);
-  const knot = inked(GEO.cone, m, INK_THIN); knot.scale.set(0.17, 0.2, 0.17); knot.position.y = -1.3; g.add(knot);
-  const shine = new THREE.Mesh(GEO.disc, whiteM); shine.scale.set(0.13, 0.26, 1); shine.position.set(-0.45, 0.5, 0.82); shine.rotation.z = 0.5; g.add(shine);
-  addFace(g, 0.97, 0.02, 1.05, type === 'gold' ? 'wow' : 'happy');
-  const string = new THREE.Group(); string.position.y = -1.3; g.add(string);
-  let at = string; for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(STRING, whiteM); if (i) s.position.y = -0.5; at.add(s); at = s; }
+  const body = inked(balloonG(), m, INKS); body.scale.set(1, 1.08, 1); g.add(body);
+  const knot = inked(knotG(), m, INK_THIN); knot.position.y = -1.34; g.add(knot);
+  addFace(g, 0.99, 0.10, 1.05, type === 'gold' ? 'wow' : Math.random() < 0.35 ? 'glad' : 'happy');
+  const string = new THREE.Group(); string.position.y = -1.42; g.add(string); string.add(inked(STRING, whiteM, INK_THIN));
   if (type === 'gold') { const st = inked(GEO.star, toonMat(0xffffff), INK_THIN); st.scale.setScalar(0.3); st.position.set(0, 1.42, 0); g.add(st); }
   g.userData = { m, color, string };
   return g;
@@ -75,7 +74,7 @@ export class BalloonBop {
       const q = it.squash, low = it.y - it.r < ground + 1.5 * k && it.vy < 0;
       m.position.set(it.x, it.y, 0.2); m.rotation.z = it.sway + Math.sin(t * 2 + it.ph) * 0.06;
       m.scale.set(it.r * (1 + q * 0.22), it.r * (1 - q * 0.2), it.r);
-      ud.string.rotation.z = -it.sway * 1.6 + Math.sin(t * 3 + it.ph) * 0.15; ud.string.children[0].children[0].rotation.z = Math.sin(t * 3.4 + it.ph) * 0.3;
+      ud.string.rotation.z = -it.sway * 1.6 + Math.sin(t * 3 + it.ph) * 0.15; ud.string.rotation.y = t * 0.8 + it.ph;
       ud.m.uniforms.uFlash.value = low ? 0.2 + 0.2 * Math.sin(t * 16) : 0;
       const hgt = Math.max(0, it.y - ground); it.shadow.position.set(it.x, ground + 0.03, 0.2); it.shadow.scale.setScalar(it.r * clamp(1.1 - hgt * 0.1 / k, 0.35, 1.1));
       if (gold && Math.random() < dt * 14) fx.spawn(it.x + rnd(-0.4, 0.4) * k, it.y + rnd(-0.4, 0.4) * k, 0.5, 0, -0.4, 0, 0xffd23f, 0.15, 0.5, 0, 1);

@@ -4,6 +4,7 @@ import { defineConfig } from 'vite';
 // server, or an embedded preview). Fonts are inlined into the stylesheet.
 export default defineConfig({
   base: './',
+  server: { watch: { ignored: ['**/assets/worlds/**', '**/lab/**', '**/shots/**', '**/tools/**'] } },
   build: {
     target: 'es2020',
     assetsInlineLimit: 200000,
