@@ -68,7 +68,10 @@ def neon():
     for i, (x, zz, c) in enumerate([(-12.6, -4.6, PK), (-12.7, -6.6, CY), (12.7, -5.6, YL), (-12.5, -21, GR), (12.6, -24, PK)]): sd = np.sign(x); l = int(zz > -9); rbox((x, FL + 1.55, zz), (.55, 1.35, .75), .1, mat(c, haze=haze), layer=l); tag(box((x - sd * .57, FL + 1.95, zz), (.03, .72, .58), mat(0xeafcff, emit=.9), layer=l), 'glow'); [box((x - sd * .62, FL + 1.5 + r * .42, zz - .4 + k * .2), (.03, .13, .06), mat([PK, YL, CY, GR][(r + k) % 4]), layer=l) for r in range(3) for k in range(5)]
     for zz, y, c in ((-19, 9.8, 0), (-33, 11.5, 1), (-52, 13, 2)):
         t = np.linspace(-1, 1, 24); tube(np.stack([t * 14.5, y - (1 - t * t) * 2.0, 0 * t + zz], -1), .035, mat(0x140c3a), 5)
-        for k in range(-5, 6): u = k / 6; col = [0xff6a5a, 0xffb84a, 0xff5fa8][(k + c) % 3]; tag(lathe([(.10, .5), (.40, .32), (.50, 0), (.40, -.32), (.10, -.5)], mat(col, emit=.62, haze=haze), (u * 14.5, y - (1 - u * u) * 2.0 - .6, zz), 14), 'glow')
+        for k in range(-5, 6):
+            u = k / 6; col = [0xff6a5a, 0xffb84a, 0xff5fa8][(k + c) % 3]; at = (u * 14.5, y - (1 - u * u) * 2.0 - .62, zz); th = np.linspace(0, np.pi, 27); rib = np.arange(27) % 3 == 0
+            tag(lathe([(.52 * np.sin(a) ** .8 * (.96 if r else 1) + .10, .46 * np.cos(a)) for a, r in zip(th, rib)], mat(attr=1, emit=.72, haze=haze), at, 28, col=lambda v, c_=lin(col): c_ * (.72 + .55 * np.clip(.6 - np.abs(v[:, 1:2] + .08) * 1.5, 0, 1)) * np.where(np.repeat(rib, 28)[:, None], .80, 1) + np.clip(.30 - np.hypot(v[:, 0:1], v[:, 1:2] + .05), 0, 1) * np.array([.9, .7, .4])), 'glow')
+            [lathe([(.16, d), (.16, -d)], mat(0x140c3a), (at[0], at[1] + sy * .47, zz), 12) for sy, d in ((1, .05), (-1, .05))]; tube([[at[0], at[1] - .5, zz], [at[0], at[1] - .82, zz]], .035, mat(0xffd84a, emit=.6, haze=haze), 5)
     for x, y, zz, c, w in ((-11, 3, -8, PK, 700), (11.5, 4, -7, CY, 700), (-10, 4, -26, CY, 900), (10, 4, -30, PK, 900), (0, 9, -50, VI, 1500)): lamp((x, y, zz), c, w, 1.2)
 
 @world

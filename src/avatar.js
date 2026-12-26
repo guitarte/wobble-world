@@ -455,7 +455,7 @@ export class Avatar {
       U.uS.value = Sg; U.uT.value = Math.floor(t * 12) / 12; U.uGrow.value = Math.min(1, this.heat); this.blaze = Math.max(0, (this.blaze ?? 1.7) - dt); U.uFull.value = smooth(this.blaze, 0, 0.45); U.uBox.value.set((lo.x - 0.8) * Sg, (lo.y - 0.5) * Sg, (hi.x - lo.x + 1.6) * Sg, (hi.y - lo.y + 2.7) * Sg); this.aura.position.z = -0.75 * S;
     }
     const lift = Math.max(0, Math.min(j.anL.y, j.anR.y) - rig.floorY); this.shadowM.uniforms.uFloor.value = rig.floorY; this.shadowM.uniforms.uA.value = 0.36 / (1 + lift * 0.3) * Math.max(0, 1 - Avatar.aloft);
-    this.mirA.visible = this.mirB.visible = LOOK.uGloss.value > 0.01; const cu = this.contact.material.uniforms; cu.uS.value = S * sc; for (let i = 0; i < 2; i++) { const a = P['an' + SIDE[i]], up2 = clamp((j['an' + SIDE[i]].y - rig.floorY) / S - 0.12, 0, 1); cu.uFt.value[i].set(this.group.position.x + a.x * sc * lx, 0, a.z * sc, 0.86 * (1 - smooth(up2, 0, 0.45))); }
+    this.mirA.visible = this.mirB.visible = LOOK.uGloss.value > 0.01; const cu = this.contact.material.uniforms, rs = this.group.parent?.scale.x ?? 1; cu.uS.value = S * sc * rs; for (let i = 0; i < 2; i++) { const a = P['an' + SIDE[i]], up2 = clamp((j['an' + SIDE[i]].y - rig.floorY) / S - 0.12, 0, 1); cu.uFt.value[i].set((this.group.position.x + a.x * sc * lx) * rs, 0, a.z * sc * rs, 0.86 * (1 - smooth(up2, 0, 0.45))); }
   }
 
   dispose() { this.group.removeFromParent(); this.mat.dispose(); this.inkM.dispose(); this.shadowM.dispose(); this.contact.material.dispose(); this.mirA.material.dispose(); this.mirB.material.dispose(); this.crownM?.dispose(); this.crownI?.dispose(); this.aura.material.dispose(); this.aura.geometry.dispose(); for (const s of this.strands) s.dispose(); }
