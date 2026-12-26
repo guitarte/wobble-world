@@ -64,7 +64,7 @@ export class WingIt {
       const ox = g.x, oy = g.y; g.x += (tx - g.x) * Math.min(1, dt * 4.5); g.y += (ty - g.y) * Math.min(1, dt * 4.5); g.hurt = Math.max(0, g.hurt - dt);
       g.roll += (clamp(-(g.x - ox) / Math.max(dt, 1e-3) * 0.09, -0.9, 0.9) - g.roll) * Math.min(1, dt * 8); g.vy = (g.y - oy) / Math.max(dt, 1e-3);
       // two gliders in one spot are drawn wing by wing, not through each other
-      let side = 0; for (const q of players) { const o = this.gliders[q.slot]; if (!o || o === g) continue; const dx = g.x - o.x, near = clamp(1.9 - Math.abs(dx), 0, 1.9) * clamp(1.5 - Math.abs(g.y - o.y), 0, 1); side += (Math.abs(dx) < 0.3 ? Math.sign(p.slot - q.slot) : Math.sign(dx)) * near * 0.5; }
+      let side = 0; for (const q of players) { const o = this.gliders[q.slot]; if (!o || o === g) continue; const dx = g.x - o.x, near = clamp(1.9 - Math.abs(dx), 0, 1.9) * clamp(1.5 - Math.abs(g.y - o.y), 0, 1); side += (Math.abs(dx) < 0.3 ? Math.sign(p.slot - q.slot) : Math.sign(dx)) * near * 0.28; }
       g.ox += (side - g.ox) * Math.min(1, dt * 5);
       g.mesh.position.set(g.x + g.ox, g.y + Math.sin(t * 3 + p.slot) * 0.06, 0.2 + p.slot * 0.04); g.mesh.rotation.z = g.roll + (g.hurt > 0 ? Math.sin(t * 40) * 0.5 : 0); g.body.rotation.x = -0.95 + clamp(g.vy * 0.05, -0.35, 0.35);
       g.mark.position.set(g.x + g.ox, g.y, 0.1); g.mark.rotation.z = t * 2;
