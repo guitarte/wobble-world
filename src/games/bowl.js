@@ -222,7 +222,7 @@ export class WobbleBowl {
       q.sq = Math.max(0, q.sq - dt * 5); if (q.down) q.tip = Math.min(1, q.tip + dt / 0.2);
       const drop = Math.min(1, q.in), e = 1 - (1 - q.tip) * (1 - q.tip), sq = 1 - 0.22 * Math.sin(q.sq * Math.PI);
       const up = drop * (2 - drop) * 2.2, bx = q.dx * 1.2 * e, bz = -q.dz * 1.2 * e, rx = HW - 0.22, rs = LEN - 0.15; // a fallen pin lies inside the house, not through its wall
-      q.g.position.set(q.down ? clamp(q.x, Math.max(-rx, -rx - bx), Math.min(rx, rx - bx)) : q.x, up + 0.2 * e, -(q.down ? Math.min(q.s, rs, rs - bz) : q.s)); q.g.visible = up < 1.6; q.g.scale.set(2 - sq, sq, 2 - sq);
+      q.g.position.set(q.down ? clamp(q.x, Math.max(-rx, -rx - bx), Math.min(rx, rx - bx)) : q.x, up + 0.06 + 0.14 * e, -(q.down ? Math.min(q.s, rs, rs - bz) : q.s)); q.g.visible = up < 1.6; q.g.scale.set(2 - sq, sq, 2 - sq);
       if (q.down) q.g.quaternion.setFromAxisAngle(AX.set(q.dz, 0, -q.dx).normalize(), e * 1.5); else q.g.rotation.set(-TILT * 0.8, 0, Math.sin(t * 3 + q.x * 5) * 0.03); // they stand up straight, not square to the slope
       if (q.out >= 0) { q.out -= dt; const k = clamp(q.out / 0.25, 0, 1); q.g.scale.setScalar(k); if (q.out <= 0) { q.g.removeFromParent(); q.dead = true; } }
     }
