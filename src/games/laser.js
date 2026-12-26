@@ -19,7 +19,7 @@ const beamMat = (c) => new THREE.ShaderMaterial({ transparent: true, depthWrite:
       vec3 c = mix(uC, vec3(1.0), max(core, arc * 0.85)); float a = max(max(core, arc), max(sheath, g)); gl_FragColor = vec4(c, a);
       #include <colorspace_fragment>
     }` });
-function makeBeam(type) {
+export function makeBeam(type) {
   const g = new THREE.Group(), c = type === 'low' ? LOW : HIGH, dir = type === 'low' ? 1 : -1, tint = toonMat(c);
   // the robot: a pod with one big eye, treads on the floor or a trolley on the ceiling rail
   const skirt = inked(rbox(1.16, 0.2, 0.7, 0.09), WHEEL, INKS); skirt.position.y = dir * 0.09; g.add(skirt);

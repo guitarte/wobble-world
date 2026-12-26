@@ -13,7 +13,7 @@ const hex = (c) => '#' + new THREE.Color(c).getHexString();
 const INKS = inkMat(0.045), INK_BIG = inkMat(0.06);
 
 const crownG = () => cutout('crown', (() => { const s = new THREE.Shape(); s.moveTo(-0.5, 0); s.lineTo(-0.56, 0.42); s.lineTo(-0.28, 0.2); s.lineTo(0, 0.56); s.lineTo(0.28, 0.2); s.lineTo(0.56, 0.42); s.lineTo(0.5, 0); s.closePath(); return s; })(), 0.2, 0.04);
-function makeJelly(type) {
+export function makeJelly(type) {
   const g = new THREE.Group(), king = type === 'king', gold = type === 'gold';
   const color = gold ? 0xffc824 : king ? 0xb04dff : type === 'rainbow' ? 0xffffff : COLORS[Math.floor(Math.random() * COLORS.length)];
   const pale = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.5), ink = king ? INK_BIG : INKS;

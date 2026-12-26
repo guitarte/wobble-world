@@ -27,7 +27,7 @@ const MATS = new Map(); const mat = (c, o) => { const k = c + (o ? JSON.stringif
 const BOLT = () => cutout('bolt', (() => { const s = new THREE.Shape(); [[0.02, 0.42], [-0.26, -0.06], [-0.06, -0.04], [-0.14, -0.46], [0.24, 0.10], [0.04, 0.08], [0.20, 0.42]].forEach(([x, y], i) => s[i ? 'lineTo' : 'moveTo'](x, y)); s.closePath(); return s; })(), 0.08, 0.02);
 const WORDS = ['SNIP!', 'SWISH!', 'SHHHK!', 'CHOP!'];
 
-function critter(type) {
+export function critter(type) {
   const g = new THREE.Group(); let color = 0xffffff;
   if (type === 'cloud') {
     color = 0x4a3a7a; g.add(stormCloud(INKS, toonMat(0x5a4a9a, { spec: 0, rim: 0xff4f7d })));

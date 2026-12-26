@@ -4,16 +4,12 @@
 // Then it takes the picture, and everyone still frozen scores.
 import * as THREE from 'three';
 import { toonMat } from '../toon.js';
-import { LOOK } from '../look.js';
-import { rbox, halo, Ring } from '../props.js';
+import { rbox, halo, Ring, lightBeam } from '../props.js';
 import { rnd, clamp, lerp, GEO, INKS, INK_THIN, whiteM, inkM, blushM, flat, inked } from './kit.js';
 import { demoPose } from './dance.js';
 
 const D = Math.PI / 180, GRACE = 0.45, CREAM = 0xfff1d6, HOVER = 2.2; // Snapper flies just under the clock
 const LAMP = { move: 0x6fd934, warn: 0xffc531, freeze: 0xff3d5a };
-const BEAM = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-0.07, 0, 0, 0.07, 0, 0, -0.5, -1, 0, 0.5, -1, 0]), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([-1, 0, 1, 0, -1, 1, 1, 1]), 2)); g.setIndex([0, 2, 1, 1, 2, 3]); return g; })();
-// a searchlight: brightest down the middle and near the lamp, with dust drifting through it
-const beamLight = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { color: { value: new THREE.Color(0xfff3b0) }, uO: { value: 0 }, uTime: LOOK.uTime }, vertexShader: `varying vec2 vU; varying float vW; void main(){ vW = mix(0.07, 0.5, uv.y); vU = vec2(position.x, uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`, fragmentShader: `uniform vec3 color; uniform float uO, uTime; varying vec2 vU; varying float vW; void main(){ float x = abs(vU.x) / vW; float a = smoothstep(1.0, 0.80, x) * (0.55 + 0.45 * smoothstep(0.75, 0.0, x)) * mix(1.0, 0.45, vU.y); a *= 0.93 + 0.07 * sin(vU.y * 9.0 - uTime * 1.4 + vU.x * 16.0); gl_FragColor = vec4(color, a * uO);\n#include <colorspace_fragment>\n}` });
 // what the pretend players do when the music stops
 const STATUES = [
   { arms: [[150, 0], [150, 0]] }, { arms: [[92, 0], [18, 12]], lean: 0.1 }, { arms: [[50, -100], [50, -100]], crouch: 0.65 },
@@ -21,7 +17,7 @@ const STATUES = [
 ];
 
 // Snapper: a sleepy flying camera with one big lens for an eye.
-function makeSnapper() {
+export function makeSnapper() {
   const g = new THREE.Group(), cream = toonMat(CREAM, { rim: 0xffffff }), teal = toonMat(0x22c8d8), dark = toonMat(0x2a2350);
   const body = inked(rbox(1.75, 1.15, 0.8, 0.2), cream, INKS); g.add(body);
   const band = new THREE.Mesh(rbox(1.79, 0.26, 0.84, 0.1), teal); band.position.y = -0.34; g.add(band);
@@ -58,7 +54,7 @@ export class FreezeFrame {
     this.time = 72; this.done = false; this.phase = 'move'; this.T = 6.5; this.fT = 0; this.round = 0; this.clock = 0; this.finale = false;
     this.st = {}; this.rings = {}; this.sweep = 0; this.aim = 0; this.bx = 0; this.open = 0; this.lock = 0; this.lockX = 0; this.zT = 1; this.caughtN = 0;
     this.bot = makeSnapper(); app.root.add(this.bot.g); this.bot.g.scale.setScalar(0.85); this.bot.g.position.set(0, HOVER, -1.2);
-    this.beam = new THREE.Mesh(BEAM, beamLight()); this.beam.visible = false; app.root.add(this.beam);
+    this.beam = lightBeam(0xfff3b0); this.beam.visible = false; app.root.add(this.beam);
     this.pool = halo(0xfff3b0, 0, 1); this.pool.rotation.x = -Math.PI / 2; this.pool.visible = false; app.root.add(this.pool);
   }
   start() { this.app.hud.setTimer(this.time); this.app.hud.setStatus('Dance!'); this.app.hud.banner('Dance!', '#ffd23f', 0.9); }

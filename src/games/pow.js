@@ -15,7 +15,7 @@ const MATS = new Map(); const mat = (c) => { if (!MATS.has(c)) MATS.set(c, toonM
 const STEEL = toonMat(0x7d86b8, { rim: 0xffffff }), GOLD = toonMat(0xffd23f, { rim: 0xffffff });
 const shineM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 });
 
-function makeBrick(type, color) {
+export function makeBrick(type, color) {
   const g = new THREE.Group(), m = type === 'tough' ? STEEL : type === 'gold' ? GOLD : mat(color), w = BW - 0.12, h = BH - 0.12;
   const body = inked(rbox(w, h, 0.5, 0.11), m, INKS); g.add(body);
   // a raised panel, like a moulded toy brick, and a streak of light across the corner

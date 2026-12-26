@@ -13,7 +13,7 @@ const WALL_H = 18, WALL_MID = 3, TILE = 6, SUMMIT = 25;
 const HOLD_COLS = [0xff5a78, 0x22d3c5, 0xffc531, 0x9d6bff, 0xff9248, 0x6fd934];
 
 // The wall: big faceted panels in the climber's own colour, bolted to a frame, drawn once per lane.
-function wallTex(color) {
+export function wallTex(color) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 1024; const x = c.getContext('2d'), base = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.16);
   const css = (k, to = 0x2a1a5a) => { const q = base.clone(); return '#' + (k > 0 ? q.lerp(new THREE.Color(0xffffff), k) : q.lerp(new THREE.Color(to), -k)).getHexString(); };
   let s = 11; const r = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
@@ -36,7 +36,7 @@ const HOLDS = [() => sculpt('jug', (x, y, z) => { let d = smin(Math.hypot(x / 1.
   () => sculpt('sloper', (x, y, z) => (Math.hypot(x / 1.15, y / 0.95, z / 0.7) - 0.42 - 0.03 * Math.sin(x * 9 + y * 5) - 0.02 * Math.sin(y * 11)) * 0.7, { lon: 48, lat: 30, R: 0.9 }),
   () => sculpt('pinch', (x, y, z) => smin(Math.hypot((x + 0.16) / 0.9, (y + 0.05) / 1.05, z / 0.8) - 0.30, Math.hypot((x - 0.20) / 0.8, (y - 0.06) / 1.0, z / 0.8) - 0.26, 0.10) * 0.75, { lon: 48, lat: 30, R: 0.9 })];
 // the ones nobody needs: scattered over one tile of wall and repeated all the way up
-function scatterHolds() {
+export function scatterHolds() {
   const g = new THREE.Group(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1); let s = 5; const r = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
   HOLD_COLS.forEach((col, i) => { const geo = HOLDS[i % 3](), n = 3, reps = 5, a = new THREE.InstancedMesh(geo, tm(col, { rim: 0xffffff }), n * reps), b = new THREE.InstancedMesh(geo, INK_THIN, n * reps); let k = 0;
     for (let q = 0; q < n; q++) { const x = (r() - 0.5) * 0.86 * 2.7 * 1.28, y = ((i + q * 6) / 18 + r() * 0.03) * TILE, sc = 0.34 + r() * 0.22; Q.setFromAxisAngle(Z, (r() - 0.5) * 1.6); for (let e = 0; e < reps; e++) { M.compose(new THREE.Vector3(x, y + (e - 1) * TILE - WALL_H / 2, 0), Q, new THREE.Vector3(sc, sc, sc)); a.setMatrixAt(k, M); b.setMatrixAt(k++, M); } }
@@ -44,7 +44,7 @@ function scatterHolds() {
   return g;
 }
 
-function makeHold(gold) {
+export function makeHold(gold) {
   const g = new THREE.Group(), color = gold ? 0xffd23f : HOLD_COLS[Math.floor(Math.random() * HOLD_COLS.length)];
   const body = inked(HOLDS[gold ? 1 : Math.floor(Math.random() * 3)](), tm(color, { rim: 0xffffff, rimAmt: 0.8 }), INKS); g.add(body);
   const glow = halo(color, 0.7, 1.1); glow.position.z = -0.2; g.add(glow);

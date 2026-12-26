@@ -2,6 +2,7 @@
 //   Dance Class:  learn four moves one at a time, then string them together.
 //   Dance Battle: freestyle turns in the spotlight, judged on energy, rhythm and style.
 // Music comes in three original styles: pop, K-pop and hip hop.
+import { lightBeam, halo } from '../props.js';
 import * as THREE from 'three';
 import { sceneToon, inkGroup } from '../toon.js';
 import { Rig, PLAYER_CSS, PLAYER_NAMES } from '../tracking.js';
@@ -153,11 +154,20 @@ function picto(pose) {
 }
 const intentFor = (pose, extra = {}) => ({ arms: pose.a, crouch: pose.c, lean: pose.l * D, sway: pose.s, legs: pose.legs, snap: 20, followPointer: false, ...extra });
 
+// The riser: dark panels with light bars, like the front of a concert stage.
+function riserTex(accent) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const g = c.getContext('2d'), a = new THREE.Color(accent), hx = (k) => '#' + a.clone().lerp(new THREE.Color(k < 0 ? 0x120a2e : 0xffffff), Math.abs(k)).getHexString();
+  g.fillStyle = '#2b1a5c'; g.fillRect(0, 0, 1024, 128);
+  for (let i = 0; i < 16; i++) { const x = i * 64; g.fillStyle = i % 2 ? '#33206c' : '#2b1a5c'; g.fillRect(x, 0, 64, 128); g.fillStyle = '#1a0f2e'; g.fillRect(x, 0, 4, 128); g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(x + 4, 0, 3, 128); const n = 3 + (i * 5) % 4; for (let k = 0; k < 6; k++) { g.fillStyle = k < n ? hx(k > 3 ? 0.35 : 0) : hx(-0.72); g.fillRect(x + 16, 104 - k * 13, 36, 9); } }
+  g.fillStyle = '#1a0f2e'; g.fillRect(0, 16, 1024, 5); g.fillStyle = hx(0.2); g.fillRect(0, 0, 1024, 16); g.fillStyle = '#1a0f2e'; g.fillRect(0, 118, 1024, 10);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(2, 1); t.anisotropy = 4; return t;
+}
+
 export class Coach {
   constructor(app, accent) {
     this.app = app; this.rig = new Rig(); this.holder = new THREE.Group(); this.holder.position.z = -4.5; app.root.add(this.holder);
     this.avatar = new Avatar({ ...COACH, accent, shoe: accent }); this.holder.add(this.avatar.group); this.h = 4.8; this.rise = RISE; this.wide = 1; this.x = 0; this.P = null;
-    const riser = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.1, RISE, 40), sceneToon(0x3a1c6e, { emissive: accent, emissiveIntensity: 0.25 }));
+    const riser = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.1, RISE, 40), sceneToon(0xffffff, { map: riserTex(accent) }));
     this.riser = riser; this.holder.add(riser); inkGroup(riser);
     this.rim = new THREE.Mesh(new THREE.TorusGeometry(2.62, 0.07, 8, 60), new THREE.MeshBasicMaterial({ color: accent })); this.rim.rotation.x = Math.PI / 2; this.holder.add(this.rim);
   }
@@ -269,7 +279,7 @@ export class DanceBattle extends DanceBase {
 
   constructor(app, opts) {
     super(app, opts);
-    this.spot = new THREE.Mesh(new THREE.ConeGeometry(2.6, 20, 32, 1, true).translate(0, -10, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    this.spot = lightBeam(0xfff2d8, 0.3); this.spot.scale.set(4.4, 11, 1); this.pool = halo(0xfff2d8, 0, 1); this.pool.rotation.x = -Math.PI / 2; this.pool.scale.set(2.9, 1.5, 1); app.root.add(this.pool);
     app.root.add(this.spot); this.spotX = 0; this.rival = 0; this.turnIdx = -1; this.turnScore = 0; this.lastPlayerTurn = 420;
     // this battle's style moves: five real ones from the chosen music style, and the basics
     const real = this.moves.filter(m => m.sig != null).sort(() => Math.random() - 0.5).slice(0, 5).map(styleFor);
@@ -331,7 +341,7 @@ export class DanceBattle extends DanceBase {
       return;
     }
     if (beat >= this.total) {
-      this.phase = 'freeze'; this.moved = new Set(); for (const p of players) p._wig = 0; this.spot.material.opacity = 0; hud.banner('FREEZE!', '#9fe8ff', 2.6, 'Hold your pose'); fx.speedLines(); hud.side(''); hud.setStatus('Freeze!'); audio.scratch(); audio.freeze(); audio.setMuffle(true); return;
+      this.phase = 'freeze'; this.moved = new Set(); for (const p of players) p._wig = 0; this.shine(0); hud.banner('FREEZE!', '#9fe8ff', 2.6, 'Hold your pose'); fx.speedLines(); hud.side(''); hud.setStatus('Freeze!'); audio.scratch(); audio.freeze(); audio.setMuffle(true); return;
     }
     const ti = Math.floor(beat / TURN);
     if (ti < this.turns.length) { if (ti !== this.turnIdx) { if (this.turnIdx >= 0) this.endTurn(); this.beginTurn(ti, players); } }
@@ -343,8 +353,8 @@ export class DanceBattle extends DanceBase {
 
     // spotlight follows whoever has the floor
     let sx = null; if (tn?.who === 'cpu') sx = 0; else if (act.length === 1) sx = act[0].j.hipC.x;
-    if (sx !== null) { this.spotX += (sx - this.spotX) * Math.min(1, dt * 6); this.spot.position.set(this.spotX, floor + 20, tn?.who === 'cpu' ? -4.5 : 0); this.spot.material.opacity = 0.06 + 0.04 * this.app.env.beatPulse; }
-    else this.spot.material.opacity = 0;
+    if (sx !== null) { this.spotX += (sx - this.spotX) * Math.min(1, dt * 6); const z = tn?.who === 'cpu' ? -4.6 : -0.8, lift = tn?.who === 'cpu' ? this.coach.rise : 0; this.spot.position.set(this.spotX, floor + 11 + lift, z); this.pool.position.set(this.spotX, floor + 0.04 + lift, z + 0.3); this.shine(0.34 + 0.12 * this.app.env.beatPulse); }
+    else this.shine(0);
 
     if (tn?.who === 'cpu') { this.rival += this.cpuTarget / TURN * (audio.bpm / 60) * dt; this.rivalChip(); return; }
     for (const p of act) {
@@ -383,7 +393,8 @@ export class DanceBattle extends DanceBase {
     if (local > 6) { it.arms = [[20, -110], [150, 0]]; it.crouch = 0.8; }
     return it;
   }
-  dispose() { super.dispose(); this.spot.removeFromParent(); this.app.audio.setMuffle(false); }
+  shine(o) { this.spot.material.uniforms.uO.value = o; this.pool.material.glow = o * 1.3; this.spot.visible = this.pool.visible = o > 0.01; }
+  dispose() { super.dispose(); this.spot.removeFromParent(); this.pool.removeFromParent(); this.app.audio.setMuffle(false); }
 }
 
 // for the move sheet used when checking the drawings

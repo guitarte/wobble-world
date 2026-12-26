@@ -12,7 +12,7 @@ const BANK = 6;
 const CACTUS = () => sculpt('cactus', (x, y, z) => { const a = Math.atan2(x, z), l = Math.hypot(x / 0.5, y / 0.46, z / 0.45); return (l - 1 - 0.07 * Math.abs(Math.cos(a * 5)) * Math.sqrt(Math.max(0, 1 - Math.min(1, (y / 0.46) ** 2)))) * 0.42; }, { lon: 80, lat: 40, R: 0.7 });
 const SPIKE = (() => { const g = new THREE.ConeGeometry(0.13, 0.4, 6); g.translate(0, 0.2, 0); return g; })();
 
-function makeBlock(type, w, h, color) {
+export function makeBlock(type, w, h, color) {
   const g = new THREE.Group();
   if (type === 'cactus') {
     const m = toonMat(0x4fbf5a, { rim: 0xe6ff9a }), tip = toonMat(0xfff1ad);

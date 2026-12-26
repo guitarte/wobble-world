@@ -146,6 +146,16 @@ export function halo(color, opacity = 0.5, size = 1) {
   Object.defineProperties(m, { color: { get() { return m.uniforms.color.value; } }, glow: { set(v) { m.uniforms.opacity.value = v; }, get() { return m.uniforms.opacity.value; } } });
   const q = new THREE.Mesh(cached('halo', () => new THREE.PlaneGeometry(2, 2)), m); q.scale.setScalar(size); return q;
 }
+// a searchlight hanging down from its lamp, one unit long and one wide at the foot: brightest down the
+// middle and near the lamp, with dust drifting through it. material.uniforms: color, uO (strength)
+export function lightBeam(color, top = 0.14, o = 0) {
+  const g = new THREE.BufferGeometry(), t = top / 2; g.setAttribute('position', new THREE.Float32BufferAttribute([-t, 0, 0, t, 0, 0, -0.5, -1, 0, 0.5, -1, 0], 3)); g.setIndex([0, 2, 1, 1, 2, 3]);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { color: { value: new THREE.Color(color) }, uO: { value: o }, uT: { value: t }, uTime: LOOK.uTime }, vertexShader: `varying vec2 vU; void main(){ vU = vec2(position.x, -position.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform vec3 color; uniform float uO, uTime, uT; varying vec2 vU; void main(){ float x = abs(vU.x) / mix(uT, 0.5, vU.y); float a = smoothstep(1.0, 0.72, x) * (0.5 + 0.5 * smoothstep(0.8, 0.0, x)) * mix(1.0, 0.42, vU.y); a *= 0.92 + 0.08 * sin(vU.y * 9.0 - uTime * 1.4 + vU.x * 16.0); gl_FragColor = vec4(color, a * uO);
+      #include <colorspace_fragment>
+    }` })); m.frustumCulled = false; return m;
+}
 // ready-made: a grumpy storm cloud
 export function stormCloud(ink, mat, mood = 'angry') { const g = new THREE.Group(); const b = inked(cloudG(), mat, ink); g.add(b); g.userData.face = face(g, 0.78, -0.06, 0.72, mood, 0.30, '#ffcf3a'); return g; }
 export { smin, ball, inked, toonMat, INK };
+export { THREE as Three }; // the art tools borrow it

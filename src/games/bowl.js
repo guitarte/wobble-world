@@ -26,7 +26,7 @@ function wood() {
 // a point on a lane (x across, s along, up off the surface) in stage space
 const world = (L, x, s, up, out = V) => out.set(L.x + x, Y0 + up * CT + s * ST, Z0 + up * ST - s * CT);
 
-function makePin() {
+export function makePin() {
   const g = new THREE.Group(), body = inked(PIN, WHITE, INK_THIN); g.add(body);
   const band = new THREE.Mesh(GEO.cyl, RED); band.scale.set(0.147, 0.085, 0.147); band.position.y = 0.89; g.add(band);
   for (const sg of [-1, 1]) { const e = new THREE.Mesh(GEO.disc, inkM); e.scale.set(0.034, 0.044, 1); e.position.set(sg * 0.09, 0.5, 0.262); g.add(e); }

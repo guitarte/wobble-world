@@ -62,6 +62,11 @@ const GUIDE_FS = `${HOLE} uniform vec3 uC0; uniform float uTime, uO; varying vec
 const WALL_VS = `varying vec2 vP; varying vec3 vW; void main(){ vP = position.xy; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const SHEET = new THREE.PlaneGeometry(16, 9); SHEET.translate(0, 4.5, 0);
 
+// one wall with one figure cut out of it, for the menu card
+export function wallSheet(pose, H, cx, pal) {
+  const A = Array.from({ length: MAXC }, () => new THREE.Vector4()), RR = Array.from({ length: MAXC }, () => new THREE.Vector2()), F = figure(pose); F.forEach(([ax, ay, bx, by, r], i) => { A[i].set(cx + ax * H, ay * H, cx + bx * H, by * H); RR[i].set((r + 0.035) * H, i ? 0.10 * H : 0.001); });
+  return new THREE.Mesh(SHEET, new THREE.ShaderMaterial({ uniforms: { uA: { value: A }, uR: { value: RR }, uN: { value: F.length }, uC0: { value: new THREE.Color(pal[0]) }, uC1: { value: new THREE.Color(pal[1]) }, uTime: LOOK.uTime, uMir: { value: 0 }, uRush: { value: 0 }, uEye: { value: new THREE.Vector3(0, 0, 13) } }, vertexShader: WALL_VS, fragmentShader: WALL_FS }));
+}
 export class ShapeUp {
   static id = 'walls'; static title = 'Shape Up'; static blurb = 'Make the shape to fit through the wall'; static icon = 'walls';
   static colors = ['#b03bff', '#2b1a8f']; static theme = 'neon'; static music = 'walls'; static stars = [900, 1900, 3000];

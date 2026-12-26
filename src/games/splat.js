@@ -28,6 +28,12 @@ const PAINT_FS = `uniform sampler2D tP; uniform float uAR; varying vec2 vU; cons
     #include <colorspace_fragment>
   }`;
 
+// a painted page on its own, for the menu card
+export function paintSheet() {
+  const o = Object.create(SplatParty.prototype); o.cv = document.createElement('canvas'); o.cv.width = CW; o.cv.height = CH; o.g = o.cv.getContext('2d'); o.owner = new Int8Array(GW * GH).fill(-1); o.count = [0, 0, 0, 0];
+  for (const [s, u, v, r] of [[1, 400, 200, 60], [1, 370, 280, 46], [2, 640, 130, 66], [2, 700, 190, 50], [0, 610, 300, 54], [0, 560, 340, 40], [3, 470, 110, 44], [1, 330, 160, 30], [2, 600, 80, 34]]) o.splat(s, u, v, r, true);
+  const t = new THREE.CanvasTexture(o.cv); t.colorSpace = THREE.SRGBColorSpace; return new THREE.Mesh(new THREE.PlaneGeometry(13.6, 6.8), new THREE.ShaderMaterial({ uniforms: { tP: { value: t }, uAR: { value: 0 } }, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: PAINT_FS }));
+}
 export class SplatParty {
   static id = 'splat'; static title = 'Splat Party'; static blurb = 'Paint the giant canvas in your colour'; static icon = 'splat';
   static colors = ['#ff7a1a', '#d6306f']; static theme = 'clouds'; static music = 'funk'; static stars = [3500, 7500, 12000]; static ar = true;
@@ -66,10 +72,12 @@ export class SplatParty {
   // a blob of paint and a few flung droplets
   splat(slot, u, v, r, drip = false) {
     const g = this.g, col = PLAYER_CSS[slot]; g.save();
-    const blob = (rad, fill) => { g.fillStyle = fill; g.beginPath(); const n = 11; for (let i = 0; i <= n; i++) { const a = i / n * 6.283, rr = rad * ((r > 30 ? 0.78 : 0.93) + (r > 30 ? 0.32 : 0.1) * Math.abs(Math.sin(i * 2.7 + u * 0.13))); g[i ? 'lineTo' : 'moveTo'](u + Math.cos(a) * rr, v + Math.sin(a) * rr); } g.closePath(); g.fill(); };
-    blob(r, col);
-    for (let i = 0; i < (r > 30 ? 7 : 3); i++) { const a = Math.random() * 6.283, d = r * rnd(1.1, 1.9), s = r * rnd(0.1, 0.24); g.fillStyle = col; g.beginPath(); g.arc(u + Math.cos(a) * d, v + Math.sin(a) * d, s, 0, 6.3); g.fill(); }
-    if (drip) for (let i = 0; i < 3; i++) { const x = u + rnd(-r, r) * 0.7, len = rnd(r * 0.8, r * 2.4), w = rnd(5, 10); g.fillStyle = col; g.fillRect(x - w / 2, v, w, len); g.beginPath(); g.arc(x, v + len, w * 0.75, 0, 6.3); g.fill(); }
+    // a thrown blot: a round body with a few fat fingers, its outline one closed smooth curve
+    const big = r > 30, n = big ? 9 + (Math.random() * 4 | 0) : 7, P = []; g.fillStyle = col; const turn = Math.random() * 6.283;
+    for (let i = 0; i < n; i++) { const a = turn + (i + rnd(-0.2, 0.2)) / n * 6.283, w = 1.05 / n, out = r * (big ? rnd(0.98, 1.34) : rnd(0.98, 1.1)), inn = r * (big ? rnd(0.72, 0.82) : 0.94), pt = (aa, d) => P.push([u + Math.cos(aa) * d, v + Math.sin(aa) * d]); pt(a - w, out); pt(a + w, out); pt(a + Math.PI / n, inn); }
+    g.beginPath(); P.forEach(([x, y], i) => { const q = P[(i + 1) % P.length], mx = (x + q[0]) / 2, my = (y + q[1]) / 2; if (!i) { const l = P[P.length - 1]; g.moveTo((l[0] + x) / 2, (l[1] + y) / 2); } g.quadraticCurveTo(x, y, mx, my); }); g.closePath(); g.fill();
+    for (let i = 0; i < (big ? 7 : 3); i++) { const a = Math.random() * 6.283, d = r * rnd(1.25, 1.95), s = r * rnd(0.07, 0.2), e = rnd(1.1, 1.7); g.beginPath(); g.ellipse(u + Math.cos(a) * d, v + Math.sin(a) * d, s * e, s, a, 0, 6.3); g.fill(); }
+    if (drip) for (let i = 0; i < 3; i++) { const x = u + rnd(-r, r) * 0.62, len = rnd(r * 0.8, r * 2.1), w = rnd(4, 8), y0 = v + r * 0.45, y1 = v + len; if (y1 < y0 + w * 3) continue; g.beginPath(); g.moveTo(x - w * 2.4, y0); g.bezierCurveTo(x - w * 0.7, y0 + w * 2, x - w * 0.55, y1 - w * 3, x - w, y1); g.arc(x, y1, w, Math.PI, 0, true); g.bezierCurveTo(x + w * 0.55, y1 - w * 3, x + w * 0.7, y0 + w * 2, x + w * 2.4, y0); g.closePath(); g.fill(); }
     g.restore();
     this.claim(slot, u, v, r * 1.05); this.dirty = true;
   }

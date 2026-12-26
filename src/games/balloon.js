@@ -12,7 +12,7 @@ const SHADOW = flat(0x140c2a, { transparent: true, opacity: 0.3, depthWrite: fal
 const TOUCH = [['haL', 0.36], ['haR', 0.36], ['head', 0.5], ['elL', 0.24], ['elR', 0.24], ['knL', 0.26], ['knR', 0.26], ['ftL', 0.3], ['ftR', 0.3]];
 const WORDS = ['BOP!', 'BOING!', 'BONK!', 'BAP!'];
 
-function makeBalloon(type) {
+export function makeBalloon(type) {
   const g = new THREE.Group(), color = type === 'gold' ? 0xffd23f : pick(COLS), m = toonMat(color, { rim: 0xffffff, rimAmt: 0.85 });
   const body = inked(balloonG(), m, INKS); body.scale.set(1, 1.08, 1); g.add(body);
   const knot = inked(knotG(), m, INK_THIN); knot.position.y = -1.34; g.add(knot);

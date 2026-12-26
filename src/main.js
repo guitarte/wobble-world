@@ -52,6 +52,8 @@ const PAGES = [
   { name: 'Mirror mode', camera: true, opts: { ar: true }, games: [BeatBurst, SplatParty, TossFair, BalloonBop, PaperChop, JellyJam, PowBlocks, ToppleTower, FreezeFrame] },
 ];
 const GAMES = [...new Set(PAGES.flatMap(p => p.games))];
+const ART = import.meta.glob('./assets/cards/*.webp', { eager: true, query: '?url', import: 'default' }); // key art per game, from tools/art/cards.cjs
+const CARDS = Object.fromEntries(GAMES.map(G => [G.id, globalThis.__WW_ART?.[`card-${G.id}`] || ART[`./assets/cards/${G.id}.webp`]]));
 // The hero creator, one choice at a time.
 const STEPS = [
   { key: 'hairStyle', title: 'Hair', opts: HAIR_STYLES }, { key: 'hair', title: 'Hair colour', opts: PALETTE.hair, color: true }, { key: 'skin', title: 'Skin', opts: PALETTE.skin, color: true },
@@ -317,10 +319,10 @@ class App {
     const cards = pg.games.map((G, i) => {
       const best = this.best(G.id);
       const gap = n > 8 ? 1.74 : n > 7 ? 1.94 : n > 6 ? 2.2 : n > 5 ? 2.58 : 3.08; // seven or eight cards are narrower still
-      return { x: (i - (n - 1) / 2) * gap, y: 2.5, w: gap - (n > 6 ? 0.12 : n > 5 ? 0.14 : 0.24), h: 2.3, cls: n > 7 ? 'slim tiny eight' : n > 6 ? 'slim tiny' : n > 5 ? 'slim' : '', colors: G.colors, html: `${ICONS[G.icon]}<h3>${G.title}</h3><p>${G.blurb}</p>${best ? `<span class="bestv">Best ${best.toLocaleString()}</span>` : ''}${starRow(bestStars(G.id))}${G.id === dailyId(GAMES.map(g => g.id)) ? `<span class="daily ${dailyDone() ? 'done' : ''}">${dailyDone() ? 'Daily ✓' : 'Daily pick'}</span>` : ''}`, onSelect: () => (G.dance ? this.enterGenre(G) : this.startGame(G, pg.opts)) };
+      return { x: (i - (n - 1) / 2) * gap, y: 2.5, w: gap - (n > 6 ? 0.12 : n > 5 ? 0.14 : 0.24), h: 2.3, cls: 'game ' + (n > 7 ? 'slim tiny eight' : n > 6 ? 'slim tiny' : n > 5 ? 'slim' : ''), colors: G.colors, html: `${CARDS[G.id] ? `<img class="art" src="${CARDS[G.id]}" alt="">` : ICONS[G.icon]}<h3>${G.title}</h3><p>${G.blurb}</p>${best ? `<span class="bestv">Best ${best.toLocaleString()}</span>` : ''}${starRow(bestStars(G.id))}${G.id === dailyId(GAMES.map(g => g.id)) ? `<span class="daily ${dailyDone() ? 'done' : ''}">${dailyDone() ? 'Daily ✓' : 'Daily pick'}</span>` : ''}`, onSelect: () => (G.dance ? this.enterGenre(G) : this.startGame(G, pg.opts)) };
     });
     if (pg.camera) for (const c of cards) c.html += `<span class="cam">${ICONS.mirror}</span>`;
-    cards.push(this.sideButton(-6.85, `${ICONS.hero}<h3>Heroes</h3>`, ['#ff8a3d', '#d6306f'], () => this.enterHeroes()));
+    cards.push(this.sideButton(-6.85, `<img class="face" src="${portrait(this.renderer, this.heroes.hero(0))}" alt=""><h3>Heroes</h3>`, ['#ff8a3d', '#d6306f'], () => this.enterHeroes()));
     cards.push(this.sideButton(-6.85, `${ICONS.gentle}<h3>Gentle pace</h3><span class="onoff">${this.gentle ? 'On' : 'Off'}</span>`, this.gentle ? ['#7cf05a', '#1f9f6a'] : ['#4fb8ff', '#3a4fd0'], () => { this.gentle = !this.gentle; this.audio.select?.(); this.hud.banner(this.gentle ? 'Gentle pace' : 'Full speed', '#fff', 1.4, this.gentle ? 'Games run a bit slower, for little ones' : 'Games run at full speed', 'low'); this.showMenu(); }, { y: -1.55, cls: 'side mini' + (this.gentle ? ' gentle' : '') }));
     if (pages.length > 1) cards.push(this.sideButton(6.85, `${ICONS.more}<h3>More games</h3>`, ['#8f6bff', '#5a35d6'], () => { this.page = (this.page + 1) % pages.length; this.showMenu(); }, { repeat: true }));
     cards.push(this.sideButton(6.85, `${ICONS.party}<h3>Party cup</h3>`, ['#ffd23f', '#ff7a1a'], () => this.startParty(), { y: -1.55, cls: 'side mini party' }));
@@ -377,7 +379,7 @@ class App {
     const locked = (v) => st.key === 'extra' && !isUnlocked(v);
     const cards = list.map((v, i) => {
       const html = st.color ? `<i class="swatch" style="background:${cssOf(v)}"></i>` : st.text ? `<h3 class="word">${v}</h3>`
-        : `<img class="${st.full ? 'full' : ''}" src="${portrait(this.renderer, makeHero({ ...m.c, [st.key]: v }), 224, st.full)}" alt=""><h3>${LOOKS[v] || cap(v)}</h3>`;
+        : `<img class="${st.full ? 'full' : ''}" src="${portrait(this.renderer, makeHero({ ...m.c, [st.key]: v }), 320, st.full)}" alt=""><h3>${LOOKS[v] || cap(v)}</h3>`;
       return { x: xs(i), y: 2.5, w: 2.84, h: 2.3, repeat: true, colors: [cssOf(m.c.main), '#2a2148'], html: html + (locked(v) ? `<span class="lock">★ ${needFor(v)}</span>` : '') + (m.c[st.key] === v ? '<span class="bestv">Picked</span>' : ''), cls: 'hero opt' + (locked(v) ? ' locked' : ''),
         onSelect: () => { if (locked(v)) { this.hud.banner(`${needFor(v) - totalStars()} more stars`, '#ffd23f', 1.6, `Earn stars in any game to unlock ${LOOKS[v]}`, 'low'); this.audio.fizzle?.(); return; } m.c[st.key] = v; this.wearDraft(); this.showCreator(); } };
     });

@@ -34,7 +34,7 @@ function drawTarget(g, col) {
   shape(g, edge(0.86, 1.0), col); for (const [r, f] of [[0.80, '#fff7e6'], [0.60, col], [0.40, '#fff7e6'], [0.21, '#ffd23f']]) { over(g, q => q.arc(0, 0, r + 0.025, 0, 7), INKC); over(g, q => q.arc(0, 0, r, 0, 7), f); }
   g.save(); g.beginPath(); edge(0.86, 1.0)(g); g.clip(); over(g, q => { q.moveTo(-1.1, -0.1); q.quadraticCurveTo(0, -0.75, 1.1, 0.3); q.lineTo(1.1, -1.1); q.lineTo(-1.1, -1.1); }, 'rgba(60,20,110,.22)'); g.restore(); over(g, q => q.ellipse(-0.42, 0.56, 0.17, 0.06, 0.65, 0, 7), 'rgba(255,255,255,.85)');
 }
-function makeCritter(type) {
+export function makeCritter(type) {
   const g = new THREE.Group(), stick = inked(rbox(0.13, 1.7, 0.09, 0.03), sceneToon(0xb87a48), INK_THIN); stick.position.set(0, -1.1, -0.12); g.add(stick);
   const face = new THREE.Group(); g.add(face); let m, s = 0.78;
   if (type === 'duck') { const [k, a, b, c] = pick([['y', '#ffd02e', '#f08a24', '#ffe98a'], ['w', '#fffdf4', '#c9bfe6', '#ffffff'], ['p', '#ff8fc0', '#d9508f', '#ffc4de']]); m = card('duck' + k, x => drawDuck(x, a, b, c)); }
@@ -54,7 +54,7 @@ const cloth = () => (CLOTH ||= canvasTex(256, 256, (g, w, h) => { for (let i = 0
 // the awning: stripes that end in scallops
 const awning = () => (STRIPE ||= canvasTex(512, 256, (g, w, h) => { for (let i = 0; i < 8; i++) { const x = i * 64; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 64, 0); g.lineTo(x + 64, 196); g.arc(x + 32, 196, 32, 0, Math.PI); g.closePath(); g.fillStyle = i % 2 ? '#fff3dc' : '#e8384f'; g.fill(); g.save(); g.clip(); g.fillStyle = 'rgba(70,20,90,.20)'; g.fillRect(x + 44, 0, 20, h); g.fillStyle = 'rgba(50,10,70,.22)'; g.fillRect(x, 150, 64, 10); g.restore(); g.lineWidth = 7; g.strokeStyle = INKC; g.beginPath(); g.arc(x + 32, 192, 32, 0, Math.PI); g.stroke(); } }));
 
-function makeBalloon(color) {
+export function makeBalloon(color) {
   const g = new THREE.Group(), m = tm(color, { rim: 0xffffff, rimAmt: 0.9 });
   const b = inked(balloonG(), m, INK_THIN); b.scale.set(0.28, 0.28, 0.28); g.add(b);
   const knot = inked(knotG(), m, INK_THIN); knot.scale.setScalar(0.3); knot.position.y = -0.37; g.add(knot);

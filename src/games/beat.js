@@ -18,14 +18,14 @@ const BAR = rbox(1, 0.22, 0.22, 0.08);
 
 const STAR_M = new Map(); // a star's materials never change, so each colour's are shared by every star
 const starMats = (color) => { if (!STAR_M.has(color)) STAR_M.set(color, toonMat(color, { rim: 0xffffff, rimAmt: 0.9 })); return STAR_M.get(color); };
-function makeStar(color, gold) {
+export function makeStar(color, gold) {
   const g = new THREE.Group(), m = starMats(color), s = inked(GEO.star, m, INKS); s.scale.setScalar(0.82); g.add(s);
   const c = new THREE.Mesh(GEO.star, whiteM); c.scale.set(0.36, 0.36, 0.3); c.position.z = 0.30; g.add(c);
   const glow = halo(color, 0.75, 1.7); glow.position.z = -0.25; g.add(glow);
   if (gold) { const r = new Ring(GOLD, { w: 0.12, look: 1 }); r.scale.setScalar(1.05); r.position.z = -0.1; g.add(r); }
   g.userData = { m, glow }; return g;
 }
-function makePad(color) {
+export function makePad(color) {
   const g = new THREE.Group(), ring = new Ring(color, { w: 0.17, fill: 0.14 }); g.add(ring);
   // the approach ring: shrinks onto the pad as the next star arrives
   const app = new Ring(0xffffff, { w: 0.09, look: 1 }); app.position.z = 0.02; g.add(app);
