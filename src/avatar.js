@@ -212,7 +212,9 @@ const AURA_FS = `uniform vec4 uCap[10]; uniform float uRad[10]; uniform float uT
   void main(){ vec2 p = vP / uS; float wob = n2(vec2(p.x * 1.6, p.y * 1.1 - uT * 2.2)) - 0.5; p.x += wob * 0.16; float d = 9.0, rise = 0.0;
     for (int i = 0; i < 10; i++) { vec2 a = uCap[i].xy, b = uCap[i].zw, ab = b - a; float h = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-5), 0.0, 1.0); vec2 v = p - a - ab * h; float up = max(v.y, 0.0); if (v.y > 0.0) v.y *= 0.46; float k = length(v) - uRad[i]; float m = clamp(0.5 + 0.5 * (d - k) / 0.16, 0.0, 1.0); d = mix(d, k, m) - 0.16 * m * (1.0 - m); rise = mix(rise, up, m); }
     float n = abs(n2(vec2(p.x * 3.6, p.y * 1.25 - uT * 4.2)) * 2.0 - 1.0) * 0.7 + n2(vec2(p.x * 8.0 + 3.0, p.y * 2.2 - uT * 6.4)) * 0.3; float soft = d + (n2(vec2(p.x * 2.6 + 9.0, p.y * 1.3 - uT * 3.4)) - 0.45) * (0.10 + 0.34 * min(rise, 1.0)); float f = d + (n - 0.36) * (0.12 + 0.50 * min(rise, 1.0)); f /= max(uGrow, 0.05); float w = fwidth(f) * 0.8 + 0.002;
-    if (f > 0.262) discard; float edge = (0.262 - f) / max(length(vec2(dFdx(f), dFdy(f))), 1e-5) * length(vec2(dFdx(p.x), dFdy(p.y))) * 0.7071; vec3 c = mix(uC2, uC, smoothstep(0.085 - w, 0.085 + w, max(soft, f - 0.10))); float ew = fwidth(p.x) + 1e-4; c = mix(uInk, c, smoothstep(0.026 - ew, 0.026 + ew, edge)); gl_FragColor = vec4(c, 1.0);
+    // tall and wild from the hips up, a thin hot rim down the legs, so the figure stays readable
+    float hip = min(uCap[0].y, uCap[0].w), low = smoothstep(hip - 0.75, hip + 0.5, p.y), T = mix(0.055, 0.235, low); f = mix(max(d, 0.0) * 0.9 + (n - 0.4) * 0.05, f, low); soft = mix(f + 0.03, soft, low);
+    if (f > T) discard; float edge = (T - f) / max(length(vec2(dFdx(f), dFdy(f))), 1e-5) * length(vec2(dFdx(p.x), dFdy(p.y))) * 0.7071; vec3 c = mix(uC2, uC, smoothstep(0.085 - w, 0.085 + w, max(soft, f - 0.10))); float ew = fwidth(p.x) + 1e-4; c = mix(uInk, c, smoothstep(0.022 - ew, 0.022 + ew, edge)); gl_FragColor = vec4(c, 1.0);
     #include <colorspace_fragment>
   }`;
 // The reflection in a polished floor: the body hung upside down below it, fading as it goes.

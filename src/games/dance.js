@@ -221,8 +221,8 @@ export class DanceClass extends DanceBase {
     const seg = this.segs.find(s => beat < s.at + s.beats); const local = beat - seg.at, n = seg.move.keys.length;
     if (seg !== this.seg) {
       this.seg = seg;
-      if (seg.mode === 'watch') { hud.banner(seg.move.name, '#fff', 1.5, 'Watch the coach'); audio.ding(); }
-      else if (seg.mode === 'dance') { hud.banner('Your turn!', '#ffd23f', 1.1); audio.go(); }
+      if (seg.mode === 'watch') { hud.banner(seg.move.name, '#fff', 1.5, 'Watch the coach', 'low'); audio.ding(); }
+      else if (seg.mode === 'dance') { hud.banner('Your turn!', '#ffd23f', 1.1, '', 'low'); audio.go(); }
       else if (seg === this.segs.find(s => s.mode === 'remix')) { hud.banner('The whole routine!', '#ffd23f', 1.5); audio.cheer(1.2); audio.hype(true); fx.speedLines(); }
       hud.setStatus(seg.mode === 'remix' ? `Routine: ${seg.move.name}` : `Move ${seg.i + 1} of 4: ${seg.move.name}`);
       hud.hint(seg.mode === 'remix' ? '' : seg.move.tip); // what a teacher would say, for as long as the move is being learned
@@ -279,7 +279,7 @@ export class DanceBattle extends DanceBase {
 
   constructor(app, opts) {
     super(app, opts);
-    this.spot = lightBeam(0xfff2d8, 0.3); this.spot.scale.set(4.4, 11, 1); this.pool = halo(0xfff2d8, 0, 1); this.pool.rotation.x = -Math.PI / 2; this.pool.scale.set(2.9, 1.5, 1); app.root.add(this.pool);
+    this.spot = lightBeam(0xffcf8c, 0.3); this.spot.scale.set(4.4, 11, 1); this.pool = halo(0xfff2d8, 0, 1); this.pool.rotation.x = -Math.PI / 2; this.pool.scale.set(2.9, 1.5, 1); app.root.add(this.pool);
     app.root.add(this.spot); this.spotX = 0; this.rival = 0; this.turnIdx = -1; this.turnScore = 0; this.lastPlayerTurn = 420;
     // this battle's style moves: five real ones from the chosen music style, and the basics
     const real = this.moves.filter(m => m.sig != null).sort(() => Math.random() - 0.5).slice(0, 5).map(styleFor);
@@ -297,9 +297,9 @@ export class DanceBattle extends DanceBase {
   }
   beginTurn(i, players) {
     const { hud, audio } = this.app; this.turnIdx = i; const tn = this.turns[i]; this.turnScore = 0; this.tags = new Set(); this.promptDone = false; this.eAcc = 0; this.nearMax = 0; this.midE = 0;
-    if (tn.who === 'cpu') { hud.banner('DJ Dot\'s turn', '#ff8fd0', 1.4, 'Watch and get ready'); this.cpuTarget = Math.max(260, this.lastPlayerTurn * (0.78 + Math.random() * 0.3)); }
-    else { hud.banner(`${PLAYER_NAMES[tn.who]}'s turn!`, PLAYER_CSS[tn.who], 1.6, 'Challenge: ' + tn.prompt.name); }
-    hud.setStatus(tn.who === 'cpu' ? 'DJ Dot is dancing' : 'Challenge: ' + tn.prompt.name); audio.ding(tn.who === 'cpu' ? 76 : 84); this.styleCard(tn.who);
+    if (tn.who === 'cpu') { hud.banner('DJ Dot\'s turn', '#ff8fd0', 1.4, 'Watch and get ready', 'low'); this.cpuTarget = Math.max(260, this.lastPlayerTurn * (0.78 + Math.random() * 0.3)); }
+    else { hud.banner(`${PLAYER_NAMES[tn.who]}'s turn!`, PLAYER_CSS[tn.who], 1.6, 'Challenge: ' + tn.prompt.name, 'low'); }
+    hud.setStatus(tn.who === 'cpu' ? 'DJ Dot is dancing' : 'Challenge: ' + tn.prompt.name, 'low'); audio.ding(tn.who === 'cpu' ? 76 : 84); this.styleCard(tn.who);
   }
   endTurn() {
     const tn = this.turns[this.turnIdx]; if (!tn) return; const { fx, audio } = this.app;

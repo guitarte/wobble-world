@@ -122,7 +122,7 @@ html, body { margin: 0; height: 100%; background: var(--ink); overflow: hidden; 
 .logo.small { font-size: calc(var(--u) * 0.66); }
 
 .cursor { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 0.44); height: calc(var(--u) * 0.44); margin: calc(var(--u) * -0.22); border-radius: 50%; background: radial-gradient(circle, var(--pc) 0 30%, #fff 34% 52%, var(--pc) 56%); border: calc(var(--u) * 0.045) solid var(--ink); box-shadow: calc(var(--u) * 0.04) calc(var(--u) * 0.04) 0 var(--ink); opacity: 0; transition: opacity .2s; z-index: 5; will-change: transform; }
-.cursor.on { opacity: 1; }
+.cursor.on { opacity: 1; } .cursor.on.rest { opacity: .4; }
 .nametag { position: absolute; left: 50%; top: 50%; font-size: calc(var(--u) * 0.3); color: #fff; background: var(--pc); border: calc(var(--u) * 0.04) solid var(--ink); box-shadow: calc(var(--u) * 0.04) calc(var(--u) * 0.04) 0 var(--ink); padding: .02em .55em 0; margin: 0; opacity: 0; transition: opacity .25s; text-shadow: var(--ol); white-space: nowrap; will-change: transform; }
 .nametag.on { opacity: 1; }
 .nametag.win { font-size: calc(var(--u) * 0.42); background: var(--sun); animation: wintag .45s infinite alternate; } .nametag.win span::before { content: '★ '; } .nametag.win span::after { content: ' ★'; }
@@ -282,11 +282,12 @@ button.big:disabled { opacity: .6; cursor: wait; }
 .reel-item h3 { margin: 0; font-family: 'Bangers', sans-serif; font-weight: 400; letter-spacing: .035em; font-size: calc(var(--u) * 0.46); text-shadow: var(--ol), .05em .07em 0 var(--ink); white-space: nowrap; }
 .cup-next.landed .reel { animation: landed .5s cubic-bezier(.2, 1.6, .4, 1); box-shadow: 0 0 0 calc(var(--u) * 0.06) var(--sun), calc(var(--u) * 0.12) calc(var(--u) * 0.12) 0 var(--ink); }
 @keyframes landed { 30% { transform: scale(1.15) rotate(-3deg); } }
-.podium { display: flex; align-items: flex-end; justify-content: center; gap: .25em; margin-top: .3em; height: calc(var(--u) * 2.7); }
-.podium .step { width: calc(var(--u) * 2.2); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: .05em; background: var(--pc); border: calc(var(--u) * 0.05) solid var(--ink); padding-top: .2em; color: #fff; animation: rise .6s cubic-bezier(.2, 1.4, .4, 1) backwards; transform-origin: bottom; }
-.podium .p1 { height: 100%; box-shadow: 0 0 0 calc(var(--u) * 0.06) var(--sun); } .podium .p2 { height: 80%; } .podium .p3 { height: 64%; }
-.podium span, .podium strong, .podium b { font-family: 'Bangers', sans-serif; font-weight: 400; letter-spacing: .035em; text-shadow: var(--ol); }
-.podium span { font-size: calc(var(--u) * 0.36); line-height: 1.05; } .podium strong { font-size: calc(var(--u) * 0.5); color: var(--sun); line-height: 1; } .podium b { font-size: calc(var(--u) * 0.3); line-height: 1; opacity: .9; }
+.cup-card.final { width: calc(var(--u) * 8.2); padding-bottom: .35em; } .cup-card.final .cup-trophy.big svg { width: calc(var(--u) * 0.8); height: calc(var(--u) * 0.8); }
+.podium { display: flex; align-items: flex-end; justify-content: center; gap: .3em; margin-top: .1em; height: calc(var(--u) * 1.5); }
+.podium .step { width: calc(var(--u) * 2.4); display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; align-content: start; gap: 0 .35em; background: var(--pc); border: calc(var(--u) * 0.05) solid var(--ink); padding: .12em .5em 0; color: #fff; animation: rise .6s cubic-bezier(.2, 1.4, .4, 1) backwards; transform-origin: bottom; }
+.podium .p1 { height: 100%; box-shadow: 0 0 0 calc(var(--u) * 0.06) var(--sun); } .podium .p2 { height: 74%; } .podium .p3 { height: 50%; }
+.podium span, .podium strong, .podium b { font-family: 'Bangers', sans-serif; font-weight: 400; letter-spacing: .035em; line-height: 1.1; text-shadow: var(--ol); }
+.podium span { font-size: calc(var(--u) * 0.36); text-align: left; } .podium strong { font-size: calc(var(--u) * 0.44); color: var(--sun); } .podium b { font-size: calc(var(--u) * 0.27); opacity: .92; }
 @keyframes rise { from { transform: scaleY(0); } }
 .res-foot.cup .note { display: flex; align-items: center; gap: .3em; } .res-foot.cup .note svg { width: 1.4em; height: 1.4em; }
 .btn.party { animation: btn-in .5s cubic-bezier(.2, 1.4, .4, 1) backwards, partyglow 1.4s ease-in-out infinite alternate; }

@@ -135,7 +135,7 @@ export class HUD {
     if (this.only != null && players.some(p => p.slot === this.only)) players = players.filter(p => p.slot === this.only); // one player is building a hero
     for (const p of players) for (let h = 0; h < 2; h++) {
       const c = this.cursors[p.slot * 2 + h];
-      c.style.transform = `translate(calc(${cx(p, h)} * var(--u)), calc(${-p.rig.cursorY(h)} * var(--u)))`; c.classList.toggle('on', show); c.dataset.live = '1'; n++;
+      c.style.transform = `translate(calc(${cx(p, h)} * var(--u)), calc(${-p.rig.cursorY(h)} * var(--u)))`; c.classList.toggle('on', show); c.classList.toggle('rest', p.rig.resting(h)); c.dataset.live = '1'; n++;
     }
     // name tags float over each hero's head while choosing
     const ph = this.app.phase, tagsOn = ph === 'menu' || ph === 'genre' || ph === 'results' || ph === 'cup' || ph === 'podium';
@@ -151,6 +151,7 @@ export class HUD {
     const m = 0.15, on = (p, h, b) => {
       // the other hand has to hang down by the hips: a wing tilted up into the corner, or a dance pose, is not a press
       if (b.quiet && (p.rig.hands[1 - h].y > p.j.hipC.y + 0.15 * p.rig.S || p.rig.handVel[h].length() > 2.5 * p.rig.S)) return false;
+      if (p.rig.resting(h)) return false;
       const dy = p.rig.cursorY(h) - b.y; return Math.abs(cx(p, h) - b.x) < b.w / 2 + m && dy > -b.h / 2 - m && (dy < b.h / 2 + m || !b.quiet);
     };
     const pointed = new Set();

@@ -143,7 +143,7 @@ export class BeatBurst {
     for (let i = this.notes.length - 1; i >= 0; i--) {
       const n = this.notes[i], L = n.L, m = n.mesh, left = n.b - now;
       if (n.gone !== undefined) { // a hit star bursts outward, a missed one sails past and fades
-        n.gone -= dt; m.scale.multiplyScalar(n.hit ? 1 + dt * 9 : 1 - dt * 2.5); m.position.z += dt * (n.hit ? -2 : 10);
+        n.gone -= dt; if (n.hit) { const q = 1 - Math.max(0, n.gone) / 0.18; m.scale.setScalar(L.S * Math.max(0.001, q < 0.35 ? 1 + q * 0.9 : 1.32 * (1 - q) / 0.65)); m.rotation.z += dt * 9; } else m.scale.multiplyScalar(1 - dt * 2.5); // a hit swells and snaps shut inside its burst m.position.z += dt * (n.hit ? -2 : 10);
         if (n.gone <= 0) { m.removeFromParent(); this.notes.splice(i, 1); } continue;
       }
       const k = clamp(1 - left / this.lead, 0, 1.2), e = k * k * (3 - 2 * Math.min(1, k)) ; // ease in, so they rush the last stretch

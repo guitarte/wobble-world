@@ -79,7 +79,7 @@ export const WORLDS = {
   stage: {
     sky: [0x0a0420, 0x160a38, 0x1c0e48, 0x120830], band: [0.0, 0.5],
     look: { key: 0xffffff, amb: 0xcdbcff, rim: 0xff9ae6, rimA: 1.1, gloss: 0.42, light: [-0.4, 0.7, 0.6], fog: 0x1c0e48, fogAt: [40, 160] },
-    set: { accent: 0.92, wall: -34 }, beat: [-0.10, 0.75], wind: 0,
+    set: { accent: 0.92, wall: -34 }, beat: [-0.12, 0.66], wind: 0,
     build(g, env, P) {
       const cool = new THREE.Color(0x35d6ff), warm = new THREE.Color(), u = { uTime: LOOK.uTime, uBeat: { value: 0 }, uPulse: { value: 0 }, uA: { value: warm }, uB: { value: cool }, tG: P.guide0, uFade: P.fade };
       // the big screen plays a different picture every eight beats

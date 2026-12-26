@@ -37,7 +37,8 @@ export class Environment {
     this.floorY += (floorY - this.floorY) * Math.min(1, dt * 2); const g = this.groups[this.name]; if (!g) return;
     g.visible = this.backdrop.visible = !this.hidden; if (this.hidden) return; // mirror mode shows the real room instead
     g.position.y = this.floorY - FL - this.sink; this.clouds.u.uDrop.value = this.sink * 0.004;
-    this.beat = beat; this.beatPulse = Math.pow(1 - (beat % 1), 3); const P = this.sets[this.name], B = WORLDS[this.name]?.beat; P.pulse.value = B ? B[0] + B[1] * this.beatPulse : 0; P.accent.value.copy(this.accent);
+    this.beat = beat; const bk = beat % 1; this.beatPulse = Math.min(1, 0.34 + bk * 6) * Math.pow(1 - bk, 2.4); // lights swell over a few frames, then fade
+     const P = this.sets[this.name], B = WORLDS[this.name]?.beat; P.pulse.value = B ? B[0] + B[1] * this.beatPulse : 0; P.accent.value.copy(this.accent);
     P.update(dt); this.clouds.update(dt); this.updaters[this.name](dt, t);
   }
 }

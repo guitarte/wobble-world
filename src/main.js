@@ -101,7 +101,7 @@ class App {
 
     this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, stencilBuffer: true }));
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.30, 0.55, 1.0); this.composer.addPass(this.bloom);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.30, 0.55, 1.0); this.composer.addPass(this.bloom); this.bloom.highPassUniforms.smoothWidth.value = 0.7; // glow comes in gently above white instead of switching on
     this.composer.addPass(new OutputPass());
     this.comic = new ComicPass(); this.composer.addPass(this.comic);
     this.tracker.onJoin = (p) => this.onJoin(p); this.tracker.onLeave = (p) => this.onLeave(p);

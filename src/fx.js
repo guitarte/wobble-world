@@ -50,10 +50,10 @@ class Dots {
 const SHOCK_VS = `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 const SHOCK_FS = `uniform vec3 uC; uniform float uK, uSeed, uR; varying vec2 vP;
   void main(){ float r = length(vP), a = atan(vP.y, vP.x), px = fwidth(r) + 0.0005;
-    float s = sin(a * 3.0 + uSeed) * 0.5 + sin(a * 7.0 - uSeed * 2.3) * 0.3 + sin(a * 13.0 + uSeed * 3.1) * 0.2;  // where the brush pressed
-    float w = (0.155 * (1.0 - uK * 0.75) * (0.62 + 0.5 * s) - 0.075 * uK) / max(0.6, uR * 0.62), d = abs(r - 0.96 - s * 0.018) - w * 0.5, ink = 0.030 / max(0.5, uR); if (w < 0.004) discard;
+    float s = sin(a + uSeed * 2.0) * 0.75 + sin(a * 2.0 - uSeed * 2.3) * 0.25;  // thick on one side, thin on the other, like one turn of a brush
+    float w = (0.155 * (1.0 - uK * 0.75) * (0.62 + 0.42 * s) - 0.075 * uK) / max(0.6, uR * 0.62), d = abs(r - 0.96) - w * 0.5, ink = 0.030 / max(0.5, uR); if (w < 0.004) discard;
     float body = smoothstep(px, 0.0, d), line = smoothstep(px, 0.0, d - ink * smoothstep(0.0, 0.03, w)); if (line < 0.01) discard;
-    vec3 c = mix(vec3(0.0104, 0.0049, 0.0273), mix(uC, vec3(1.0), 0.65 * step(r, 0.955 + s * 0.018)), body); gl_FragColor = vec4(c, line);
+    vec3 c = mix(vec3(0.0104, 0.0049, 0.0273), mix(uC, vec3(1.0), 0.65 * step(r, 0.955)), body); gl_FragColor = vec4(c, line);
     #include <colorspace_fragment>
   }`;
 

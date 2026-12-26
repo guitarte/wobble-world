@@ -87,7 +87,7 @@ export class Party {
     const best = rows.length === 1 ? this.saveSolo(this.pts[rows[0]]) : null;
     el.innerHTML = `<div class="cup-card final">
       <div class="cup-head"><span class="cup-trophy big">${TROPHY}</span><h2>${title}</h2></div>
-      <div class="podium">${order.map(i => { const s = top[i], pl = this.placeOf(s); return `<div class="step p${pl + 1}" style="--pc:${PLAYER_CSS[s]};animation-delay:${0.4 + (2 - i) * 0.35}s"><span>${PLAYER_NAMES[s]}</span><strong>${this.pts[s]}</strong><b>${['1st', '2nd', '3rd'][pl]}</b></div>`; }).join('')}</div>
+      <div class="podium">${order.map(i => { const s = top[i], pl = this.placeOf(s); return `<div class="step p${pl + 1}" style="--pc:${PLAYER_CSS[s]};animation-delay:${0.4 + (2 - i) * 0.35}s"><b>${['1st', '2nd', '3rd'][pl]}</b><span>${PLAYER_NAMES[s]}</span><strong>${this.pts[s]}</strong></div>`; }).join('')}</div>
       ${rows.length > 3 ? `<p class="cup-note">${rows.slice(3).map(s => `${PLAYER_NAMES[s]} ${this.pts[s]}`).join(' · ')}</p>` : ''}
       <p class="cup-note">${this.history.map(h => h.G.title).join(' · ')}${best ? ` · ${best}` : ''}</p>
     </div>`;

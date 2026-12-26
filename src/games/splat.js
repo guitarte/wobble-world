@@ -17,8 +17,8 @@ const WORDS = ['SPLAT!', 'SPLOOSH!', 'SPLISH!', 'KER-SPLAT!'];
 // Wet paint: the canvas holds flat colour, and this gives it thickness. Edges facing the light
 // shine, edges facing away fall into shade, every blot gets an ink line and drops a shadow on the page.
 const PAINT_FS = `uniform sampler2D tP; uniform float uAR; varying vec2 vU; const vec2 PX = vec2(1.0 / ${CW}.0, 1.0 / ${CH}.0); vec4 C;
-  float same(vec2 o){ vec4 q = texture2D(tP, vU + o * PX); return smoothstep(0.35, 0.65, q.a) * (1.0 - smoothstep(0.12, 0.30, distance(q.rgb, C.rgb))); }
-  void main(){ C = texture2D(tP, vU); float a = smoothstep(0.42, 0.58, C.a); vec2 L = vec2(-0.53, 0.85);
+  float same(vec2 o){ vec4 q = texture2D(tP, vU + o * PX); return smoothstep(0.2, 0.8, q.a) * (1.0 - smoothstep(0.08, 0.42, distance(q.rgb, C.rgb))); }
+  void main(){ C = texture2D(tP, vU); float a = smoothstep(0.2, 0.8, C.a); vec2 L = vec2(-0.53, 0.85);
     vec2 g = vU / PX; float dots = 1.0 - smoothstep(1.6, 2.4, length(fract((g + vec2(8.0 * mod(floor(g.y / 16.0), 2.0), 0.0)) / 16.0) * 16.0 - 8.0));
     vec3 page = mix(vec3(1.0, 0.94, 0.80), vec3(0.90, 0.80, 0.80), dots * 0.55); page *= 1.0 - 0.10 * smoothstep(0.55, 0.0, min(min(vU.x, 1.0 - vU.x) * 2.0, min(vU.y, 1.0 - vU.y)) * 6.0); page = mix(page, vec3(0.56, 0.40, 0.62), 0.34 * smoothstep(0.35, 0.65, texture2D(tP, vU + L * 9.0 * PX).a));
     float line = 1.0 - min(min(same(vec2(2.6, 0.0)), same(vec2(-2.6, 0.0))), min(same(vec2(0.0, 2.6)), same(vec2(0.0, -2.6))));
