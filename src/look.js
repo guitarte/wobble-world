@@ -8,4 +8,5 @@ export const LOOK = {
   uRimC: c(0xffffff), uRimA: { value: 0.75 }, // edge light
   uFogC: c(0xffffff), uFog: { value: new THREE.Vector2(60, 200) },
   uDot: { value: 7 }, uTime: { value: 0 }, uWind: { value: 1 },
+  uGloss: { value: 0 }, // how much a polished floor mirrors whoever stands on it
 };

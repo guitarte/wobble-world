@@ -206,6 +206,14 @@ const INK_FS = `varying vec3 vI; uniform float uFlash; void main(){ gl_FragColor
 }`;
 // The cast shadow: the whole body pressed flat onto the floor along the light.
 const SHADOW_VS = `${SKINV} uniform float uFloor; void main(){ vec4 w = modelMatrix * (bones() * vec4(rest(), 1.0)); float h = max(0.0, w.y - uFloor); w.x += h * 0.42; w.z -= h * 0.62; w.y = uFloor + 0.03; gl_Position = projectionMatrix * viewMatrix * w; if (hidden() > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 0.0); }`;
+// The reflection in a polished floor: the body hung upside down below it, fading as it goes.
+const MIRROR_VS = `${SKINV} uniform float uFloor; uniform vec3 uPal[14], uPalS[14], uLight; varying vec4 vC; void main(){ mat4 b = bones(); vec4 w = modelMatrix * (b * vec4(rest(), 1.0)); float dn = w.y - uFloor; vec3 n = normalize(mat3(b) * aN.xyz); int i = int(aInfo.x + 0.5); vC = vec4(mix(uPalS[i], uPal[i], smoothstep(-0.1, 0.3, dot(n, uLight))), dn); w.y = uFloor - dn; gl_Position = projectionMatrix * viewMatrix * w; if (hidden() > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 0.0); }`;
+const MIRROR_FS = `varying vec4 vC; uniform float uGloss; void main(){ gl_FragColor = vec4(vC.rgb, uGloss * (1.0 - smoothstep(0.0, 3.4, vC.a)) * step(0.0, vC.a)); 
+  #include <colorspace_fragment>
+}`;
+// and a soft dark patch where each shoe meets the ground
+const CONTACT = (() => { const V = [], U = [], F = [], I = []; for (let i = 0; i < 2; i++) { const k = i * 4; V.push(-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1); U.push(-1, -1, 1, -1, 1, 1, -1, 1); F.push(i, i, i, i); I.push(k, k + 2, k + 1, k, k + 3, k + 2); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('aF', new THREE.Float32BufferAttribute(F, 1)); g.setIndex(I); return g; })();
+const CONTACT_VS = `attribute float aF; uniform vec4 uFt[2]; uniform float uFloor, uS; varying vec2 vU; varying float vA; void main(){ vec4 f = uFt[int(aF + 0.5)]; vU = uv; vA = f.w; vec3 p = vec3(f.x + position.x * 0.30 * uS, uFloor + 0.02, f.z + (position.z * 0.30 + 0.07) * uS); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`;
 
 // ------------------------------------------------------------------ strands
 // Things that trail: pigtails, scarf ends, a cape. A few points on a rope, wrapped in a soft flattened tube.
@@ -267,6 +275,9 @@ export class Avatar {
     this.inkM = new THREE.ShaderMaterial({ vertexShader: INK_VS, fragmentShader: INK_FS, side: THREE.BackSide, uniforms: { ...shared, uThick: { value: 0.04 }, uLight: LOOK.uLight } });
     this.shadowM = new THREE.ShaderMaterial({ vertexShader: SHADOW_VS, fragmentShader: `uniform float uA; void main(){ gl_FragColor = vec4(0.06, 0.02, 0.16, uA); }`, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...shared, uFloor: { value: -3.7 }, uA: { value: 0.34 } }, stencilWrite: true, stencilFunc: THREE.NotEqualStencilFunc, stencilRef: 1, stencilZPass: THREE.ReplaceStencilOp });
     this.body = new THREE.Mesh(geo, this.mat); this.hull = new THREE.Mesh(geo, this.inkM); this.cast = new THREE.Mesh(geo, this.shadowM); this.cast.renderOrder = -1; for (const m of [this.body, this.hull, this.cast]) m.frustumCulled = false; this.group.add(this.body, this.hull, this.cast);
+    this.contact = new THREE.Mesh(CONTACT, new THREE.ShaderMaterial({ vertexShader: CONTACT_VS, fragmentShader: `varying vec2 vU; varying float vA; void main(){ float d = 1.0 - min(1.0, length(vU)); gl_FragColor = vec4(0.05, 0.02, 0.14, d * d * (3.0 - 2.0 * d) * vA); }`, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uFt: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uFloor: this.shadowM.uniforms.uFloor, uS: { value: 1 } } }));
+    const mir = (o) => new THREE.ShaderMaterial({ vertexShader: MIRROR_VS, fragmentShader: MIRROR_FS, transparent: true, side: THREE.DoubleSide, uniforms: { ...shared, uPalS: this.mat.uniforms.uPalS, uLight: LOOK.uLight, uFloor: this.shadowM.uniforms.uFloor, uGloss: LOOK.uGloss }, ...o });
+    this.mirA = new THREE.Mesh(geo, mir({ colorWrite: false })); this.mirB = new THREE.Mesh(geo, mir({ depthWrite: false, depthFunc: THREE.EqualDepth })); this.contact.renderOrder = -1.5; this.mirA.renderOrder = -3; this.mirB.renderOrder = -2; for (const m of [this.contact, this.mirA, this.mirB]) { m.frustumCulled = false; this.group.add(m); }
     this.shadow = this.cast; this.strands = []; this.hang(H.hairStyle); this.setFace('neutral');
 
     this.pop = 0; this.popV = 0; this.blinkT = 2; this.happy = 0; this.wow = 0; this.grit = 0; this.bounce = 0; this.spring = 0; this.springV = 0; this.springY = 0; this.springYV = 0; this.lastHeadX = null; this.lastHeadY = 0; this.flash = 0; this.R = 0.4; this.yaw = 0; this.roll = 0; this.nod = 0; this.turn = 0;
@@ -397,8 +408,9 @@ export class Avatar {
       this.aura.position.set((j.chest.x + j.hipC.x) / 2, (j.chest.y + j.hipC.y) / 2 + 0.25 * S, -0.6 * S); this.aura.scale.set(S * 1.3 * k * (1 + wob * 0.08), S * 2.2 * k * (1 + (1 - wob) * 0.1), 1); this.aura.rotation.z = (f % 2 ? 0.05 : -0.05) + roll * 0.3; this.auraParts[2].rotation.z = f % 3 * 0.12; this.auraParts[1].rotation.z = -(f % 2) * 0.09;
     }
     const lift = Math.max(0, Math.min(j.anL.y, j.anR.y) - rig.floorY); this.shadowM.uniforms.uFloor.value = rig.floorY; this.shadowM.uniforms.uA.value = 0.36 / (1 + lift * 0.3);
+    this.mirA.visible = this.mirB.visible = LOOK.uGloss.value > 0.01; const cu = this.contact.material.uniforms; cu.uS.value = S * sc; for (let i = 0; i < 2; i++) { const a = P['an' + SIDE[i]], up2 = clamp((j['an' + SIDE[i]].y - rig.floorY) / S - 0.12, 0, 1); cu.uFt.value[i].set(this.group.position.x + a.x * sc * lx, 0, a.z * sc, 0.62 * (1 - smooth(up2, 0, 0.45))); }
   }
 
-  dispose() { this.group.removeFromParent(); this.mat.dispose(); this.inkM.dispose(); this.shadowM.dispose(); this.crownM?.dispose(); this.crownI?.dispose(); for (const m of this.auraParts) m.material.dispose(); for (const s of this.strands) s.dispose(); }
+  dispose() { this.group.removeFromParent(); this.mat.dispose(); this.inkM.dispose(); this.shadowM.dispose(); this.contact.material.dispose(); this.mirA.material.dispose(); this.mirB.material.dispose(); this.crownM?.dispose(); this.crownI?.dispose(); for (const m of this.auraParts) m.material.dispose(); for (const s of this.strands) s.dispose(); }
 }
 const EU = new THREE.Euler(), lerp = (a, b, k) => a + (b - a) * k;

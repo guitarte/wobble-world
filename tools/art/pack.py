@@ -16,6 +16,6 @@ if __name__ == '__main__':
         n = os.path.basename(f)[:-4]
         if names and n.split('-')[0] not in names: continue
         im = Image.open(f).convert('RGBA')
-        if n.endswith('guide'): im = im.convert('RGB').resize((im.width // 2, im.height // 2), Image.BOX); im.save(f'{dst}/{n}.webp', quality=80, method=6)
+        if n.endswith('guide'): im = im.convert('RGB'); im.save(f'{dst}/{n}.webp', lossless=True, method=6)
         else: spread(im).save(f'{dst}/{n}.webp', quality=q, method=6, exact=True, alpha_quality=90)
         print(n, im.size, os.path.getsize(f'{dst}/{n}.webp') // 1024, 'KB', flush=True)

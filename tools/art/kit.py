@@ -6,6 +6,8 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sdf
 FL = -3.7
+W = {}
+def world(f): W[f.__name__] = f; return f
 rng = np.random.default_rng(7)
 def hexc(h, a=1.0):
     c = np.array([(h >> 16) & 255, (h >> 8) & 255, h & 255]) / 255.0; c = np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4); return (*c, a)
@@ -54,9 +56,36 @@ def box(c, h, m, ry=0, rz=0, rx=0, layer=0):
     x, y, z = h; v = np.array([[sx * x, sy * y, sz * z] for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)], float); f = [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]
     R = sdf.ry(ry) @ sdf.rz(rz) @ sdf.rx(rx); return obj(v @ R.T + np.array(c), f, m, smooth=False, layer=layer)
 def tube(path, r, m, sides=10, r2=None, layer=0, col=None, caps=True):
-    P = np.asarray(path, float); n = len(P); T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True) + 1e-9; ref = np.array([0, 0, 1.0]) if abs(T[0, 2]) < .8 else np.array([1.0, 0, 0]); X = np.cross(T, ref); X /= np.linalg.norm(X, axis=1, keepdims=True); Y = np.cross(T, X)
+    P = np.asarray(path, float); n = len(P); T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True) + 1e-9; ref = np.eye(3)[np.argmin(np.abs(T).max(0) + [.02, .01, 0])]; X = np.cross(T, ref); X /= np.linalg.norm(X, axis=1, keepdims=True); Y = np.cross(T, X)
     rr = np.linspace(r, r if r2 is None else r2, n) if np.isscalar(r) else np.asarray(r); a = np.arange(sides) / sides * 2 * np.pi; ring = np.cos(a)[None, :, None] * X[:, None] + np.sin(a)[None, :, None] * Y[:, None]; v = (P[:, None] + ring * rr[:, None, None]).reshape(-1, 3); f = [[i * sides + k, i * sides + (k + 1) % sides, (i + 1) * sides + (k + 1) % sides, (i + 1) * sides + k] for i in range(n - 1) for k in range(sides)]
     return obj(v, f, m, layer=layer)
+def spl(pts, n):
+    """a smooth line through every point"""
+    P = np.asarray(pts, float); m = len(P) - 1; out = []
+    for u in np.linspace(0, m, n): i = min(int(u), m - 1); t = u - i; a, b, c, d = P[max(i - 1, 0)], P[i], P[i + 1], P[min(i + 2, m)]; out.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    return np.array(out)
+def lathe(prof, m, at=(0, 0, 0), n=32, layer=0, kind=None, rot=None, col=None, sq=(1, 1)):
+    """spins a list of (radius, height) round the upright axis"""
+    P = np.asarray(prof, float); a = np.arange(n) / n * 2 * np.pi; v = np.stack([P[:, 0, None] * np.cos(a) * sq[0], np.broadcast_to(P[:, 1, None], (len(P), n)), P[:, 0, None] * np.sin(a) * sq[1]], -1).reshape(-1, 3); v = v @ rot.T if rot is not None else v; f = [[i * n + k, (i + 1) * n + k, (i + 1) * n + (k + 1) % n, i * n + (k + 1) % n] for i in range(len(P) - 1) for k in range(n)]
+    return obj(v + np.array(at, float), f, m, layer=layer, kind=kind, col=col(v) if col else None)
+def rbox(c, h, r, m, ry=0, rz=0, rx=0, layer=0, kind=None, seg=4):
+    """a box with rounded edges"""
+    h = np.array(h, float); r = min(r, h.min() * .98); u = np.concatenate([-np.cos(np.linspace(0, np.pi / 2, seg + 1)), np.cos(np.linspace(np.pi / 2, 0, seg + 1))]); sgn = np.concatenate([-np.ones(seg + 1), np.ones(seg + 1)]); N = len(u); V, F = [], []
+    ang = np.concatenate([np.linspace(-np.pi / 2, 0, seg + 1), np.linspace(0, np.pi / 2, seg + 1)]) # a rounded cube: directions on a cube grid, pushed out from the inner box
+    g = np.tan(np.concatenate([np.linspace(-np.pi / 4, 0, seg + 1), np.linspace(0, np.pi / 4, seg + 1)]))
+    for ax in range(3):
+        for s in (-1, 1):
+            A, B_ = np.meshgrid(np.arange(N), np.arange(N), indexing='ij'); d = np.zeros((N, N, 3)); b, c_ = (ax + 1) % 3, (ax + 2) % 3; d[..., ax] = s; d[..., b] = g[A]; d[..., c_] = g[B_]; core = np.zeros((N, N, 3)); core[..., ax] = s; core[..., b] = sgn[A]; core[..., c_] = sgn[B_]; q = d / np.linalg.norm(d, axis=-1, keepdims=True); p = core * (h - r) + q * r; o = sum(len(x) for x in V); V.append(p.reshape(-1, 3)); i = np.arange(N * N).reshape(N, N); f = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4) + o; F.append(f if s > 0 else f[:, ::-1])
+    R = sdf.ry(ry) @ sdf.rz(rz) @ sdf.rx(rx); v = np.concatenate(V); inner = np.clip(v, -(h - r), h - r); nn = v - inner; nn /= np.linalg.norm(nn, axis=1, keepdims=True) + 1e-9; return obj(v @ R.T + np.array(c, float), np.concatenate(F), m, normals=nn @ R.T, layer=layer, kind=kind)
+def glossy(color, rough=.12, amt=.5, haze=None, attr=None, fres=0):
+    """flat colour with a mirror sheen over it: wet streets, stage floors, polished toys"""
+    M = bpy.data.materials.new('gl'); M.use_nodes = True; N = M.node_tree.nodes; K = M.node_tree.links; N.clear(); out = N.new('ShaderNodeOutputMaterial'); d = N.new('ShaderNodeBsdfDiffuse'); g = N.new('ShaderNodeBsdfGlossy'); g.inputs['Roughness'].default_value = rough; mx = N.new('ShaderNodeMixShader')
+    if attr: c = N.new('ShaderNodeVertexColor'); c.layer_name = 'col'; K.new(c.outputs[0], d.inputs[0])
+    else: d.inputs[0].default_value = hexc(color)
+    if fres: l = N.new('ShaderNodeLayerWeight'); l.inputs[0].default_value = fres; mu = N.new('ShaderNodeMath'); mu.operation = 'MULTIPLY'; mu.inputs[1].default_value = amt; K.new(l.outputs[1], mu.inputs[0]); K.new(mu.outputs[0], mx.inputs[0])
+    else: mx.inputs[0].default_value = amt
+    K.new(d.outputs[0], mx.inputs[1]); K.new(g.outputs[0], mx.inputs[2]); K.new(mx.outputs[0], out.inputs[0]); return M
+def lamp(at, color, watts, size=.3): L = bpy.data.lights.new('p', 'POINT'); L.energy = watts; L.color = hexc(color)[:3]; L.shadow_soft_size = size; o = bpy.data.objects.new('p', L); bpy.context.scene.collection.objects.link(o); o.location = B(np.array(at, float)); o.visible_glossy = False; return o
 # ---- noise
 def vnoise(p, seed=0):
     p = np.asarray(p, float); i = np.floor(p).astype(np.int64); f = p - i; f = f * f * (3 - 2 * f); d = p.shape[1]; out = 0
@@ -106,7 +135,7 @@ def rock(at, s, m, seed=0, layer=0, squash=.7, tris=9000, cols=(0xa9a3b8, 0x8d87
     def col(v, n): k = np.clip(n[:, 1] * 1.0 + (fbm(v * 3 + seed, 3) - .5) * 1.6 - .45, 0, 1); k = (k > .2) * 1.0; b = c0 + (c1 - c0) * (fbm(v * 2.2 + 9, 3)[:, None] > .5) * .7 + (c2 - c0) * (n[:, 1:2] > .6) * .5; return b * (1 - k[:, None]) + lin(moss) * k[:, None] if moss else b
     return clay(f, (-1.2,) * 3, (1.2,) * 3, .04, m, tris, at, s, col, layer)
 
-KIND = {'water': (1, 0, 0), 'sway': (0, 1, 0), 'glow': (0, 0, 1), 'glow2': (1, 0, 1)}
+KIND = {'water': (1, 0, 0), 'sway': (0, 1, 0), 'glow': (0, 0, 1), 'glow2': (1, 0, 1), 'fall': (1, 1, 0)}
 def tag(objs, kind):
     """marks pieces that move in the game: water shimmers, sway leans in the wind, glow follows the beat"""
     for o in (objs if isinstance(objs, (list, tuple)) else [objs]): o['kind'] = kind
