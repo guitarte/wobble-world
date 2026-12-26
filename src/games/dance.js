@@ -172,7 +172,7 @@ export class Coach {
     this.rim = new THREE.Mesh(new THREE.TorusGeometry(2.62, 0.07, 8, 60), new THREE.MeshBasicMaterial({ color: accent })); this.rim.rotation.x = Math.PI / 2; this.holder.add(this.rim);
   }
   update(pose, dt, t) {
-    const floor = this.app.floorY, R = this.rise; this.riser.position.y = floor + R / 2; this.riser.scale.set(this.wide, R / RISE, this.wide); this.rim.position.y = floor + R + 0.02;
+    const floor = this.app.floorY, R = this.rise; this.riser.position.set(this.x, floor + R / 2, 0); this.riser.scale.set(this.wide, R / RISE, this.wide); this.rim.position.set(this.x, floor + R + 0.02, 0);
     const step = Math.floor(t * 12); // the coach is animated "on twos", like a comic in motion
     if (step !== this.step || !this.P) {
       this.step = step; this.P = buildSkeleton({ x: this.x, floor: floor + R, h: this.h, crouch: pose.c, lean: pose.l * D, sway: pose.s, arms: pose.a, legs: pose.legs, jump: pose.j || 0 }, this.P);

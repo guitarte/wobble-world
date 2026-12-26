@@ -22,6 +22,9 @@ const R = {
   battle: { world: 'stage', accent: 0xffa62b, hero: 2, v: [0.0, 0.55, 4.4], pose: { arms: [[96, -95], [96, 4]], lean: 0.16, crouch: 0.55, legs: [{ dx: -0.1, lift: 0 }, { dx: 0.14, lift: 0 }] }, joy: 1, props: (g, L) => { const b = L.P.lightBeam(0xffe0a0, 0.3, 0.55); L.at(b, 0, 6, -1.4, 1); b.scale.set(5, 10, 1); } },
   freeze: { world: 'stage', accent: 0x35c8e8, hero: 7, v: [0.35, 0.9, 4.3], pose: { arms: [[125, 0], [-95, -30]], lean: -0.12, crouch: 0.2 }, wow: 1, props: (g, L) => { const s = L.freeze.makeSnapper(); s.lid.visible = false; s.sleep.visible = false; L.at(s.g, 1.6, 2.0, 0.2, 0.85, -0.12); } },
   dot: { world: 'meadow', hero: 'dot', v: [0.1, 0.9, 4.0], pose: { arms: [[160, 0], [50, -100]], legs: [{ dx: 0, lift: 0 }, { dx: 0.04, lift: 0.1 }] }, joy: 1 },
+  'dance-pop': { world: 'stage', accent: 0xff4fa3, wide: 1.38, hero: 1, v: [0, 0.15, 4.5], pose: { arms: [[165, -10], [62, -95]], sway: 0.08, legs: [{ dx: -0.08, lift: 0 }, { dx: 0.06, lift: 0.06 }] }, joy: 1, props: (g, L) => { for (const x of [-2.1, 2.1]) { const b = L.P.lightBeam(0xff9ccf, 0.25, 0.6); L.at(b, x, 6, -1.4, 1); b.scale.set(3, 10, 1); } } },
+  'dance-kpop': { world: 'stage', accent: 0x8f6bff, wide: 1.38, hero: 'dot', v: [0, 0.15, 4.5], pose: { arms: [[58, -98], [152, -30]], sway: 0.05, legs: [{ dx: -0.06, lift: 0 }, { dx: 0.1, lift: 0 }] }, joy: 1, props: (g, L) => { for (const x of [-2.1, 2.1]) { const b = L.P.lightBeam(0xb49cff, 0.25, 0.6); L.at(b, x, 6, -1.4, 1); b.scale.set(3, 10, 1); } } },
+  'dance-hiphop': { world: 'stage', accent: 0xffa62b, wide: 1.38, hero: 4, v: [0, -0.1, 4.6], pose: { arms: [[70, 20], [100, -110]], lean: 0.12, crouch: 0.4, legs: [{ dx: -0.12, lift: 0 }, { dx: 0.12, lift: 0 }] }, joy: 1, props: (g, L) => { for (const x of [-2.1, 2.1]) { const b = L.P.lightBeam(0xffcf8c, 0.25, 0.6); L.at(b, x, 6, -1.4, 1); b.scale.set(3, 10, 1); } } },
   topple: { world: 'clouds', hero: 5, v: [0, 1.45, 4.4], pose: { arms: [[96, 4], [96, 4]] }, wow: 1, props: (g, L) => { const C = [0x22d3c5, 0xff9248, 0x9d6bff]; [0, 1, 2].forEach(i => { L.at(L.topple.makeBlock('block', [1.25, 1.05, 1.15][i], 0.46, C[i]), [0.02, -0.08, 0.12][i], 1.78 + i * 0.47, 0.1, 1.0, [0, 0.03, -0.08][i]); }); L.at(L.topple.makeBlock('gold', 1.05, 0.46, 0xffd23f), 1.7, 2.6, 0, 1, -0.2); } },
 };
 (async () => {
@@ -53,7 +56,7 @@ const R = {
       a.fx.clear();
     }, { ...r, src: r.props ? r.props.toString() : null, props: undefined });
     for (let i = 0; i < 46; i++) { await p.evaluate((i) => { const a = window.__ww; a.noRender = i < 45; window.__now += 1000 / 30; if (i === 44 && window.__later) window.__later(a.fx); window.__pose(1 / 30, 1 + i / 30); a.frame(window.__now); }, i); if (i % 4 === 0) await p.waitForTimeout(60); }
-    const [x, y, h] = r.v, w = h * W / H, U = 80; await p.screenshot({ path: `shots/card-${id}.png`, clip: { x: 640 + (x - w / 2) * U, y: 360 - (y + h / 2) * U, width: w * U, height: h * U } }); console.log(id); await p.close();
+    const [x, y, h] = r.v, w = h * (r.wide || W / H), U = 80; await p.screenshot({ path: `shots/card-${id}.png`, clip: { x: 640 + (x - w / 2) * U, y: 360 - (y + h / 2) * U, width: w * U, height: h * U } }); console.log(id); await p.close();
   };
   await Promise.all([0, 1, 2].map(async () => { while (Q.length) { const id = Q.shift(); try { await one(id); } catch (e) { console.log(id, 'FAILED', e.message.slice(0, 400)); } } })); await b.close();
 })();

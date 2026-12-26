@@ -17,7 +17,7 @@ import { HeroBook, portrait, makeHero, choicesOf, PALETTE, CUTS, EXTRAS, NAMES, 
 import { FX } from './fx.js';
 import { AudioEngine } from './audio.js';
 import { Environment } from './env.js';
-import { HUD, ICONS } from './hud.js';
+import { HUD, ICONS, CARDS } from './hud.js';
 import { JellyJam } from './games/jelly.js';
 import { ShapeUp } from './games/walls.js';
 import { CometKeeper } from './games/comet.js';
@@ -52,8 +52,6 @@ const PAGES = [
   { name: 'Mirror mode', camera: true, opts: { ar: true }, games: [BeatBurst, SplatParty, TossFair, BalloonBop, PaperChop, JellyJam, PowBlocks, ToppleTower, FreezeFrame] },
 ];
 const GAMES = [...new Set(PAGES.flatMap(p => p.games))];
-const ART = import.meta.glob('./assets/cards/*.webp', { eager: true, query: '?url', import: 'default' }); // key art per game, from tools/art/cards.cjs
-const CARDS = Object.fromEntries(GAMES.map(G => [G.id, globalThis.__WW_ART?.[`card-${G.id}`] || ART[`./assets/cards/${G.id}.webp`]]));
 // The hero creator, one choice at a time.
 const STEPS = [
   { key: 'hairStyle', title: 'Hair', opts: HAIR_STYLES }, { key: 'hair', title: 'Hair colour', opts: PALETTE.hair, color: true }, { key: 'skin', title: 'Skin', opts: PALETTE.skin, color: true },
@@ -303,7 +301,7 @@ class App {
     this.cleanupGame(); if (this.party) { this.party.hideBoard(); this.party = null; } this.phase = 'menu'; this.setAR(false); this.cam.baseTo = 0; this.cam.beat = 0.3;
     if (this.make) { const { slot } = this.make; this.make = null; this.heroes.wear(slot, null); this.dress(slot); } // a hero left half-made is dropped
     this.hud.only = null;
-    this.setWorld('meadow'); this.audio.playMusic('menu'); this.audio.duck(false);
+    this.setWorld('meadow'); this.env.fetchAhead(); this.audio.playMusic('menu'); this.audio.duck(false);
     $('menu-title').classList.add('on'); $('pip').classList.toggle('on', this.tracker.mode === 'camera');
     this.showMenu();
   }
@@ -399,7 +397,7 @@ class App {
     this.hud.wipe(G.colors[0], () => {
       this.phase = 'genre'; $('menu-title').classList.remove('on'); this.setWorld('stage', 0xff4fa3); this.audio.playMusic('pop');
       this.hud.setButtons([this.exitButton(), ...Object.entries(GENRES).map(([id, g], i) => ({
-        x: (i - 1) * 4.3, y: 2.3, w: 3.6, h: 2.6, colors: g.colors, html: `${ICONS[id]}<h3>${g.name}</h3><p>${g.blurb}</p>`, onSelect: () => (G === DanceClass ? this.enterLesson(G, id) : this.startGame(G, { genre: id })),
+        x: (i - 1) * 4.3, y: 2.3, w: 3.6, h: 2.6, cls: 'game genre', colors: g.colors, html: `${CARDS['dance-' + id] ? `<img class="art" src="${CARDS['dance-' + id]}" alt="">` : ICONS[id]}<h3>${g.name}</h3><p>${g.blurb}</p>`, onSelect: () => (G === DanceClass ? this.enterLesson(G, id) : this.startGame(G, { genre: id })),
       }))]);
       this.hud.banner('Pick your music', '#fff', 1.8, '', 'low');
     }).then(() => { this.busy = false; });

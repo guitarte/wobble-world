@@ -5,6 +5,9 @@ import { PLAYER_CSS, PLAYER_NAMES } from './tracking.js';
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 
+// key art per game, from tools/art/cards.cjs (the single-file preview carries its own copy)
+const ART = import.meta.glob('./assets/cards/*.webp', { eager: true, query: '?url', import: 'default' });
+export const CARDS = Object.fromEntries(Object.entries(ART).map(([k, u]) => { const n = k.match(/([\w-]+)\.webp$/)[1]; return [n, globalThis.__WW_ART?.[`card-${n}`] || u]; }));
 export const ICONS = {
   jelly: `<svg viewBox="0 0 120 120"><ellipse cx="60" cy="52" rx="38" ry="34" fill="#fff" opacity=".28"/><path d="M24 58c0-22 16-38 36-38s36 16 36 38c0 8-8 6-12 12s-8 2-12 8-8 0-12 4-8-6-12-4-8-2-12-8-12-4-12-12z" fill="#ff7fb0"/><path d="M40 82q-4 14 2 24M60 88q4 12-2 24M80 82q6 12 0 24" stroke="#ffb3d1" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="48" cy="54" r="7" fill="#fff"/><circle cx="72" cy="54" r="7" fill="#fff"/><circle cx="49" cy="55" r="3.5" fill="#2a1a3a"/><circle cx="73" cy="55" r="3.5" fill="#2a1a3a"/><path d="M52 68q8 7 16 0" stroke="#2a1a3a" stroke-width="3.5" fill="none" stroke-linecap="round"/><ellipse cx="44" cy="36" rx="9" ry="5" fill="#fff" opacity=".6" transform="rotate(-25 44 36)"/></svg>`,
   walls: `<svg viewBox="0 0 120 120"><rect x="12" y="14" width="96" height="92" rx="12" fill="#23e6ff"/><rect x="12" y="14" width="96" height="92" rx="12" fill="none" stroke="#fff" stroke-width="4" opacity=".6"/><path d="M60 30a11 11 0 1 1 0 22 11 11 0 0 1 0-22zM22 50l26 6h24l26-6v12l-24 6v38H62V88h-4v18H46V68l-24-6z" fill="#1b0a3d"/></svg>`,
@@ -88,7 +91,7 @@ export class HUD {
   count(text) { this.countEl.textContent = text; this.countEl.className = ''; void this.countEl.offsetWidth; this.countEl.className = 'show'; }
   hint(text) { this.hintEl.textContent = text || ''; this.hintEl.classList.toggle('on', !!text); }
   howto(game, extra = '') {
-    this.howEl.innerHTML = `<div class="how-card" style="--c1:${game.colors[0]};--c2:${game.colors[1]}"><div class="how-icon">${ICONS[game.icon]}</div><div><h2>${game.title}</h2>${extra ? `<div class="tag">${extra}</div>` : ''}<ul>${game.howto.map(l => `<li>${l}</li>`).join('')}</ul></div></div>`;
+    this.howEl.innerHTML = `<div class="how-card" style="--c1:${game.colors[0]};--c2:${game.colors[1]}">${CARDS[game.id] ? `<div class="how-art"><img src="${CARDS[game.id]}" alt=""></div>` : `<div class="how-icon">${ICONS[game.icon]}</div>`}<div><h2>${game.title}</h2>${extra ? `<div class="tag">${extra}</div>` : ''}<ul>${game.howto.map(l => `<li>${l}</li>`).join('')}</ul></div></div>`;
     this.howEl.classList.add('on');
   }
   hideHowto() { this.howEl.classList.remove('on'); }
