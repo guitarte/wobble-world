@@ -161,7 +161,7 @@ export class Rig {
   cursorY(h) { const y = this.hands[h].y, sh = this.j.chest.y; return y <= sh ? y : Math.min(3.9, sh + (y - sh) * this.reachUp); }
   uncursorY(y) { const sh = this.j.chest.y; return y <= sh ? y : sh + (y - sh) / this.reachUp; }
   // An arm that simply hangs down is not pointing at anything, whatever button its hand happens to be over.
-  resting(h) { const w = this.hands[h], sh = this.j[h ? 'shR' : 'shL']; return w.y < this.j.hipC.y + 0.2 * this.S && Math.abs(w.x - sh.x) < 0.46 * this.S; }
+  resting(h) { const w = this.hands[h], sh = this.j[h ? 'shR' : 'shL']; return w.y < this.j.hipC.y + 0.2 * this.S && Math.abs(w.x - sh.x) < 0.52 * this.S; }
   cursorX(h) {
     const c = this.j.chest.x, d = (this.hands[h].x - c) / this.S, a = Math.abs(d), o = Math.max(0, a - REACH_KNEE);
     return THREE.MathUtils.clamp(c + Math.sign(d) * this.S * (REACH_SIDE * a + REACH_EXTRA * o * o), -7.5, 7.5);
