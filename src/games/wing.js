@@ -51,7 +51,7 @@ export class WingIt {
     const fold = new THREE.Mesh(GEO.box, whiteM); fold.scale.set(0.05, 1.5, 0.03); fold.position.set(0, 0.24, 0.02); body.add(fold);
     body.rotation.x = -0.95; mesh.add(body); mesh.scale.setScalar(1.05); this.app.root.add(mesh);
     const mark = new Ring(p.color, { w: 0.12, look: 1 }); mark.scale.setScalar(0.62); this.app.root.add(mark);
-    return (this.gliders[p.slot] = { mesh, body, mark, x: p.j.hipC.x * 0.6, y: 1.2, roll: 0, vy: 0, hurt: 0 });
+    return (this.gliders[p.slot] = { mesh, body, mark, x: p.j.hipC.x * 0.6, y: 1.2, roll: 0, vy: 0, hurt: 0, ox: 0 });
   }
   // arms -> where the glider wants to be
   fly(dt, t, players) {
@@ -63,8 +63,11 @@ export class WingIt {
       this.folded[p.slot] = open < 0.3 && h < -0.5 ? this.folded[p.slot] + dt : 0;
       const ox = g.x, oy = g.y; g.x += (tx - g.x) * Math.min(1, dt * 4.5); g.y += (ty - g.y) * Math.min(1, dt * 4.5); g.hurt = Math.max(0, g.hurt - dt);
       g.roll += (clamp(-(g.x - ox) / Math.max(dt, 1e-3) * 0.09, -0.9, 0.9) - g.roll) * Math.min(1, dt * 8); g.vy = (g.y - oy) / Math.max(dt, 1e-3);
-      g.mesh.position.set(g.x, g.y + Math.sin(t * 3 + p.slot) * 0.06, 0.2); g.mesh.rotation.z = g.roll + (g.hurt > 0 ? Math.sin(t * 40) * 0.5 : 0); g.body.rotation.x = -0.95 + clamp(g.vy * 0.05, -0.35, 0.35);
-      g.mark.position.set(g.x, g.y, 0.1); g.mark.rotation.z = t * 2;
+      // two gliders in one spot are drawn wing by wing, not through each other
+      let side = 0; for (const q of players) { const o = this.gliders[q.slot]; if (!o || o === g) continue; const dx = g.x - o.x, near = clamp(1.9 - Math.abs(dx), 0, 1.9) * clamp(1.5 - Math.abs(g.y - o.y), 0, 1); side += (Math.abs(dx) < 0.3 ? Math.sign(p.slot - q.slot) : Math.sign(dx)) * near * 0.5; }
+      g.ox += (side - g.ox) * Math.min(1, dt * 5);
+      g.mesh.position.set(g.x + g.ox, g.y + Math.sin(t * 3 + p.slot) * 0.06, 0.2 + p.slot * 0.04); g.mesh.rotation.z = g.roll + (g.hurt > 0 ? Math.sin(t * 40) * 0.5 : 0); g.body.rotation.x = -0.95 + clamp(g.vy * 0.05, -0.35, 0.35);
+      g.mark.position.set(g.x + g.ox, g.y, 0.1); g.mark.rotation.z = t * 2;
       if (Math.random() < dt * 30) app.fx.spawn(g.x + rnd(-0.4, 0.4), g.y - 0.55, 0.1, 0, -1.5, 2, p.color, 0.13, 0.4, 0, 1);
     }
     for (const s in this.gliders) if (!players.some(p => p.slot === +s)) { const g = this.gliders[s]; g.mesh.removeFromParent(); g.mark.removeFromParent(); delete this.gliders[s]; }
