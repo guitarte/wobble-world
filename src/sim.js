@@ -61,6 +61,7 @@ export function buildSkeleton(o, out) {
     // knees bend outward
     let kx = k[0], ky = k[1];
     if ((kx - (hpx + ax) / 2) * sg < 0) kx = (hpx + ax) - kx;
+    const fwd = 0.72 * Math.min(1, Math.max(0, (leg.lift || 0) - 0.03) / 0.10); kx += (hpx + sg * h * 0.012 - kx) * fwd; // a lifted knee comes at the camera, not out to the side
     put(25 + s, kx, ky); put(27 + s, ax, ay);
     put(29 + s, ax - sg * h * 0.01, ay - h * 0.03); put(31 + s, ax + sg * h * 0.06, ay - h * 0.035);
   }

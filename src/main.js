@@ -5,9 +5,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ComicPass } from './comic.js';
 import { TOON } from './toon.js';
+import { loadHeroes } from './model.js';
 import { MARKUP } from './markup.js';
 import { Tracker, Rig, PLAYER_COLORS, PLAYER_CSS, PLAYER_NAMES } from './tracking.js';
 import { SimSource, buildSkeleton } from './sim.js';
@@ -17,7 +17,7 @@ import { HeroBook, portrait, makeHero, choicesOf, PALETTE, CUTS, EXTRAS, NAMES, 
 import { FX } from './fx.js';
 import { AudioEngine } from './audio.js';
 import { Environment } from './env.js';
-import { HUD, ICONS } from './hud.js';
+import { HUD, ICONS, CARDS } from './hud.js';
 import { JellyJam } from './games/jelly.js';
 import { ShapeUp } from './games/walls.js';
 import { CometKeeper } from './games/comet.js';
@@ -73,15 +73,14 @@ class App {
     this.rootEl = $('ww'); this.rootEl.innerHTML = MARKUP;
     const canvas = $('c');
     this.lowFx = qs.get('fx') === 'low';
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.toneMapping = THREE.NeutralToneMapping; this.renderer.toneMappingExposure = 1.0;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
+    this.renderer.toneMapping = THREE.NoToneMapping; // every colour is chosen as it should appear
     // sharpness: start from what suited this device last time, and keep adjusting (see pace())
     this.prMax = +qs.get('pr') || Math.min(window.devicePixelRatio || 1, 1.75); this.prFloor = 0.75; this.prCeil = this.prMax; this.goodN = 0; this.lastStep = null;
     let saved = 0; try { saved = +localStorage.getItem('ww-pr') || 0; } catch (e) { /* fine */ }
     this.pixelRatio = qs.has('pr') || !saved ? this.prMax : THREE.MathUtils.clamp(saved, this.prFloor, this.prMax);
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 600); this.camera.position.set(0, 0, CAM_D);
-    const pm = new THREE.PMREMGenerator(this.renderer); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; this.scene.environmentIntensity = 0.38;
     this.env = new Environment(this.scene);
     this.root = new THREE.Group(); this.scene.add(this.root);       // game objects live here
     this.avatarRoot = new THREE.Group(); this.scene.add(this.avatarRoot);
@@ -98,24 +97,20 @@ class App {
     this.fpsAcc = 0; this.fpsN = 0; this.air = [0, 0, 0, 0]; this.ember = 0; this.awayT = 0; this.paused = false; this.awardQ = [];
     this.resetFeel();
 
-    this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
+    this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, stencilBuffer: true }));
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.38, 0.45, 1.0); this.composer.addPass(this.bloom);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.30, 0.55, 1.0); this.composer.addPass(this.bloom); this.bloom.highPassUniforms.smoothWidth.value = 0.7; // glow comes in gently above white instead of switching on
     this.composer.addPass(new OutputPass());
     this.comic = new ComicPass(); this.composer.addPass(this.comic);
-    // The scene's depth, for the comic pass to push the background back. The scene is drawn into
-    // the composer's second target, and nothing after it writes depth there (see comic.js).
-    if (qs.get('depth') !== '0') {
-      const dt = new THREE.DepthTexture(4, 4); dt.type = THREE.UnsignedIntType; this.composer.renderTarget2.depthTexture = dt;
-      this.comic.uniforms.tDepth.value = dt; this.comic.uniforms.uDepthOn.value = 1;
-    }
-
     this.tracker.onJoin = (p) => this.onJoin(p); this.tracker.onLeave = (p) => this.onLeave(p);
     window.addEventListener('resize', () => this.resize()); this.resize();
     window.addEventListener('pointermove', (e) => this.pointer(e)); window.addEventListener('pointerdown', (e) => this.pointer(e));
     window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.phase !== 'boot' && this.phase !== 'menu') this.toMenu(); });
     $('b-cam').addEventListener('click', () => this.bootCamera());
     $('b-sim').addEventListener('click', () => this.bootSim(2));
+    if (globalThis.__WW_ART) { // the packed preview runs where no camera is allowed, so it offers only what works there
+      $('b-cam').remove(); $('b-sim').classList.add('primary'); document.querySelector('.tips').innerHTML = '<li>Your mouse or finger moves the first hero. The other one plays by itself.</li><li>Rest on a card to pick a game, and wave through things to hit them.</li><li>The real game follows your body through the camera.</li>';
+    }
     this.env.set('meadow');
     if (qs.has('sim')) this.bootSim(+qs.get('sim') || 2, true); else this.startDemo();
     this.renderer.setAnimationLoop(() => this.frame());
@@ -196,7 +191,7 @@ class App {
     on = !!on && (this.tracker.mode === 'camera' || qs.has('ar')); if (this.ar === on) return; this.ar = on;
     if (this.tracker.mode === 'camera') { this.tracker.setFit(!on); this.tracker.maxSide = on ? 1280 : 720; }
     this.mirror.set(on); this.avatarRoot.visible = !on; this.env.hidden = on; this.rootEl.classList.toggle('ar', on);
-    this.bloom.strength = on ? 0.22 : 0.38; this.comic.uniforms.uInk.value = on ? 0.7 : 1; if (this.comic.uniforms.tDepth.value) this.comic.uniforms.uDepthOn.value = on ? 0 : 1;
+    this.bloom.strength = on ? 0.2 : 0.30;
     if (!on) this.ws = 1;
   }
   // Where the ground is, and how far to each side players can reach. Games size and place
@@ -259,7 +254,7 @@ class App {
     }
     this.heatIdle[s] += dt; if (this.heatIdle[s] > 1.3) this.heat[s] = Math.max(0, this.heat[s] - dt * 0.12);
     if (this.fire[s] && (this.heat[s] < 0.5 || !playing)) { this.fire[s] = false; this.hud.setHot(s, false); }
-    if (a) a.heat += ((this.fire[s] ? 1 : 0) - a.heat) * Math.min(1, dt * 7);
+    if (a) { a.cool = !!this.game?.constructor.cool; a.victor = (this.phase === 'results' || this.phase === 'podium') && !!this.winSlots?.includes(s); } if (a) a.heat += ((this.fire[s] ? 1 : 0) - a.heat) * Math.min(1, dt * 7);
     if (this.fire[s] && whole) { // embers climb off a player who is on fire
       this.ember += dt * 34;
       while (this.ember > 1) {
@@ -309,7 +304,7 @@ class App {
     this.cleanupGame(); if (this.party) { this.party.hideBoard(); this.party = null; } this.phase = 'menu'; this.setAR(false); this.cam.baseTo = 0; this.cam.beat = 0.3;
     if (this.make) { const { slot } = this.make; this.make = null; this.heroes.wear(slot, null); this.dress(slot); } // a hero left half-made is dropped
     this.hud.only = null;
-    this.setWorld('meadow'); this.audio.playMusic('menu'); this.audio.duck(false);
+    this.setWorld('meadow'); this.env.fetchAhead(); this.audio.playMusic('menu'); this.audio.duck(false);
     $('menu-title').classList.add('on'); $('pip').classList.toggle('on', this.tracker.mode === 'camera');
     this.showMenu();
   }
@@ -317,7 +312,7 @@ class App {
   get gentle() { if (qs.has('gentle')) return true; try { return localStorage.getItem('ww-gentle') === '1'; } catch (e) { return false; } }
   set gentle(v) { try { localStorage.setItem('ww-gentle', v ? '1' : '0'); } catch (e) { /* fine */ } }
   paceOf(G) { return this.gentle && !G.dance && G.id !== 'beat' ? 0.75 : 1; }
-  sideButton(x, html, colors, onSelect, o = {}) { return { x, y: 0.3, w: 2.1, h: 1.5, cls: 'side mini', colors, html, onSelect, ...o }; }
+  sideButton(x, html, colors, onSelect, o = {}) { return { x, y: 0.42, w: 2.1, h: 1.44, cls: 'side mini', colors, html, onSelect, ...o }; }
   showMenu() {
     const pages = PAGES.filter(pg => !pg.camera || this.tracker.mode === 'camera' || qs.has('ar')), pg = pages[this.page % pages.length], n = pg.games.length;
     this.page %= pages.length;
@@ -325,13 +320,13 @@ class App {
     const cards = pg.games.map((G, i) => {
       const best = this.best(G.id);
       const gap = n > 8 ? 1.74 : n > 7 ? 1.94 : n > 6 ? 2.2 : n > 5 ? 2.58 : 3.08; // seven or eight cards are narrower still
-      return { x: (i - (n - 1) / 2) * gap, y: 2.5, w: gap - (n > 6 ? 0.12 : n > 5 ? 0.14 : 0.24), h: 2.3, cls: n > 7 ? 'slim tiny eight' : n > 6 ? 'slim tiny' : n > 5 ? 'slim' : '', colors: G.colors, html: `${ICONS[G.icon]}<h3>${G.title}</h3><p>${G.blurb}</p>${best ? `<span class="bestv">Best ${best.toLocaleString()}</span>` : ''}${starRow(bestStars(G.id))}${G.id === dailyId(GAMES.map(g => g.id)) ? `<span class="daily ${dailyDone() ? 'done' : ''}">${dailyDone() ? 'Daily ✓' : 'Daily pick'}</span>` : ''}`, onSelect: () => (G.dance ? this.enterGenre(G) : this.startGame(G, pg.opts)) };
+      return { x: (i - (n - 1) / 2) * gap, y: 2.5, w: gap - (n > 6 ? 0.12 : n > 5 ? 0.14 : 0.24), h: 2.3, cls: 'game ' + (n > 7 ? 'slim tiny eight' : n > 6 ? 'slim tiny' : n > 5 ? 'slim' : ''), colors: G.colors, html: `${CARDS[G.id] ? `<img class="art" src="${CARDS[G.id]}" alt="">` : ICONS[G.icon]}<h3>${G.title}</h3><p>${G.blurb}</p>${best ? `<span class="bestv">Best ${best.toLocaleString()}</span>` : ''}${starRow(bestStars(G.id))}${G.id === dailyId(GAMES.map(g => g.id)) ? `<span class="daily ${dailyDone() ? 'done' : ''}">${dailyDone() ? 'Daily ✓' : 'Daily pick'}</span>` : ''}`, onSelect: () => (G.dance ? this.enterGenre(G) : this.startGame(G, pg.opts)) };
     });
     if (pg.camera) for (const c of cards) c.html += `<span class="cam">${ICONS.mirror}</span>`;
-    cards.push(this.sideButton(-6.85, `${ICONS.hero}<h3>Heroes</h3>`, ['#ff8a3d', '#d6306f'], () => this.enterHeroes()));
-    cards.push(this.sideButton(-6.85, `${ICONS.gentle}<h3>Gentle pace</h3><span class="onoff">${this.gentle ? 'On' : 'Off'}</span>`, this.gentle ? ['#7cf05a', '#1f9f6a'] : ['#4fb8ff', '#3a4fd0'], () => { this.gentle = !this.gentle; this.audio.select?.(); this.hud.banner(this.gentle ? 'Gentle pace' : 'Full speed', '#fff', 1.4, this.gentle ? 'Games run a bit slower, for little ones' : 'Games run at full speed', 'low'); this.showMenu(); }, { y: -1.55, cls: 'side mini' + (this.gentle ? ' gentle' : '') }));
+    cards.push(this.sideButton(-6.85, `<img class="face" src="${portrait(this.renderer, this.heroes.hero(0))}" alt=""><h3>Heroes</h3>`, ['#ff8a3d', '#d6306f'], () => this.enterHeroes()));
+    cards.push(this.sideButton(-6.85, `${ICONS.gentle}<h3>Gentle pace</h3><span class="onoff">${this.gentle ? 'On' : 'Off'}</span>`, this.gentle ? ['#7cf05a', '#1f9f6a'] : ['#4fb8ff', '#3a4fd0'], () => { this.gentle = !this.gentle; this.audio.select?.(); this.hud.banner(this.gentle ? 'Gentle pace' : 'Full speed', '#fff', 1.4, this.gentle ? 'Games run a bit slower, for little ones' : 'Games run at full speed', 'low'); this.showMenu(); }, { y: -1.2, cls: 'side mini' + (this.gentle ? ' gentle' : '') }));
     if (pages.length > 1) cards.push(this.sideButton(6.85, `${ICONS.more}<h3>More games</h3>`, ['#8f6bff', '#5a35d6'], () => { this.page = (this.page + 1) % pages.length; this.showMenu(); }, { repeat: true }));
-    cards.push(this.sideButton(6.85, `${ICONS.party}<h3>Party cup</h3>`, ['#ffd23f', '#ff7a1a'], () => this.startParty(), { y: -1.55, cls: 'side mini party' }));
+    cards.push(this.sideButton(6.85, `${ICONS.party}<h3>Party cup</h3>`, ['#ffd23f', '#ff7a1a'], () => this.startParty(), { y: -1.2, cls: 'side mini party' }));
     this.hud.setButtons(cards);
   }
 
@@ -385,7 +380,7 @@ class App {
     const locked = (v) => st.key === 'extra' && !isUnlocked(v);
     const cards = list.map((v, i) => {
       const html = st.color ? `<i class="swatch" style="background:${cssOf(v)}"></i>` : st.text ? `<h3 class="word">${v}</h3>`
-        : `<img class="${st.full ? 'full' : ''}" src="${portrait(this.renderer, makeHero({ ...m.c, [st.key]: v }), 224, st.full)}" alt=""><h3>${LOOKS[v] || cap(v)}</h3>`;
+        : `<img class="${st.full ? 'full' : ''}" src="${portrait(this.renderer, makeHero({ ...m.c, [st.key]: v }), 320, st.full)}" alt=""><h3>${LOOKS[v] || cap(v)}</h3>`;
       return { x: xs(i), y: 2.5, w: 2.84, h: 2.3, repeat: true, colors: [cssOf(m.c.main), '#2a2148'], html: html + (locked(v) ? `<span class="lock">★ ${needFor(v)}</span>` : '') + (m.c[st.key] === v ? '<span class="bestv">Picked</span>' : ''), cls: 'hero opt' + (locked(v) ? ' locked' : ''),
         onSelect: () => { if (locked(v)) { this.hud.banner(`${needFor(v) - totalStars()} more stars`, '#ffd23f', 1.6, `Earn stars in any game to unlock ${LOOKS[v]}`, 'low'); this.audio.fizzle?.(); return; } m.c[st.key] = v; this.wearDraft(); this.showCreator(); } };
     });
@@ -405,7 +400,7 @@ class App {
     this.hud.wipe(G.colors[0], () => {
       this.phase = 'genre'; $('menu-title').classList.remove('on'); this.setWorld('stage', 0xff4fa3); this.audio.playMusic('pop');
       this.hud.setButtons([this.exitButton(), ...Object.entries(GENRES).map(([id, g], i) => ({
-        x: (i - 1) * 4.3, y: 2.3, w: 3.6, h: 2.6, colors: g.colors, html: `${ICONS[id]}<h3>${g.name}</h3><p>${g.blurb}</p>`, onSelect: () => (G === DanceClass ? this.enterLesson(G, id) : this.startGame(G, { genre: id })),
+        x: (i - 1) * 4.3, y: 2.3, w: 3.6, h: 2.6, cls: 'game genre', colors: g.colors, html: `${CARDS['dance-' + id] ? `<img class="art" src="${CARDS['dance-' + id]}" alt="">` : ICONS[id]}<h3>${g.name}</h3><p>${g.blurb}</p>`, onSelect: () => (G === DanceClass ? this.enterLesson(G, id) : this.startGame(G, { genre: id })),
       }))]);
       this.hud.banner('Pick your music', '#fff', 1.8, '', 'low');
     }).then(() => { this.busy = false; });
@@ -504,7 +499,7 @@ class App {
   }
   toResults() {
     this.phase = 'results'; this.phaseT = 0; this.audio.setMuffle(false);
-    this.avatarRoot.scale.setScalar(1); this.avatarRoot.position.set(0, 0, 0); for (const a of this.avatars) if (a) a.size = 1; // heroes a game shrank are full size again for the results
+    this.avatarRoot.scale.setScalar(1); this.avatarRoot.position.set(0, 0, 0); this.env.sink = 0; for (const a of this.avatars) if (a) a.size = 0.88; // back on the ground, and just small enough to clear the scoreboard
     const G = this.game.constructor; const custom = this.game.results?.() || {};
     const slots = [...this.seen].sort((a, b) => this.scores[b] - this.scores[a]);
     const rows = custom.rows || slots.map(s => ({ name: PLAYER_NAMES[s], css: PLAYER_CSS[s], score: this.scores[s], slot: s }));
@@ -516,9 +511,9 @@ class App {
     this.clearStage();
     let note = custom.note;
     const before = totalStars(), daily = recordDaily(G.id, GAMES.map(g => g.id), stars), jar = recordStars(G.id, stars, before);
-    if (daily) { const id = this.resultsId = (this.resultsId || 0) + 1; setTimeout(() => { if (this.phase === 'results' && this.resultsId === id) { this.hud.banner('Daily pick done!', '#7cf05a', 1.8, 'Bonus star in the jar', 'low'); this.audio.star(2); } }, 2700); }
+    if (daily) { const id = this.resultsId = (this.resultsId || 0) + 1; setTimeout(() => { if (this.phase === 'results' && this.resultsId === id) { this.hud.banner('Daily pick done!', '#7cf05a', 1.8, 'Bonus star in the jar', 'low knee'); this.audio.star(2); } }, 2700); }
     if (!note && jar.gained > 0) { const nx = nextUnlock(); note = `<span class="jar">★ +${jar.gained}</span> Star jar ${jar.after}${nx ? ` · ${nx.name} at ${nx.need}` : ' · everything unlocked!'}`; }
-    if (jar.opened.length) { const u = jar.opened[jar.opened.length - 1], id = daily ? this.resultsId : (this.resultsId = (this.resultsId || 0) + 1); setTimeout(() => { if (this.phase !== 'results' || this.resultsId !== id) return; this.hud.banner(`${u.name} unlocked!`, '#ffd23f', 2.4, 'Find it in Make your hero', 'low'); this.audio.fanfare(); this.fx.confetti({ x: 0, y: 2 }, 90); this.cam.punch(0.2); }, daily ? 4800 : 3400); }
+    if (jar.opened.length) { const u = jar.opened[jar.opened.length - 1], id = daily ? this.resultsId : (this.resultsId = (this.resultsId || 0) + 1); setTimeout(() => { if (this.phase !== 'results' || this.resultsId !== id) return; this.hud.banner(`${u.name} unlocked!`, '#ffd23f', 2.4, 'Find it in Make your hero', 'low knee'); this.audio.fanfare(); this.fx.confetti({ x: 0, y: 2 }, 90); this.cam.punch(0.2); }, daily ? 4800 : 3400); }
     if (this.party) { // cup points for this round go under the scores
       const got = this.party.record(G, slots, this.scores); this.party.keepPhotos(G, this.photos.shots);
       const cup = slots.map(s => `<b style="color:${PLAYER_CSS[s]}">${PLAYER_NAMES[s]}</b> +${got[s].p}`).join(' · ');
@@ -551,6 +546,7 @@ class App {
   frame(fakeNow) {
     const now = fakeNow ?? performance.now(); const dt = Math.min(0.05, (now - this.last) / 1000); this.frames = (this.frames || 0) + 1; this.last = now; this.t += dt; const t = this.t;
     this.aimPointer(); this.sim?.update(now, dt, t);
+    const sq = ['menu', 'genre', 'cup', 'results'].includes(this.phase) ? 0.32 : this.game && ['play', 'count', 'intro'].includes(this.phase) ? this.game.constructor.squeeze || 0 : 0; for (const p of this.tracker.players) if (p) { const r = p.rig, to = this.sim && p.slot === 0 && this.hud.buttons.some(b => !b.quiet) ? 0 : sq; r.squeeze = (r.squeeze || 0) + (to - (r.squeeze || 0)) * Math.min(1, dt * 2); if (r.squeeze < 0.002 && !to) r.squeeze = 0; }
     this.tracker.update(now, dt);
     const players = this.players;
     let fy = 0, size = 0; const playing = this.phase === 'play' || this.phase === 'finish';
@@ -641,12 +637,12 @@ class App {
       }
     }
     this.hud.updateButtons(players, dt);
-    this.fx.update(dt); this.audio.endFrame(this.fx.takeMark());
+    this.fx.heads = this.ar ? [] : players.map(p => ({ x: p.j.head.x, y: p.j.head.y, r: 0.55 * p.rig.S })); this.fx.update(dt); this.audio.endFrame(this.fx.takeMark());
     this.cam.update(dt, t, { players, shake: this.fx.shakeAmt, beatPulse: this.env.beatPulse, ar: this.ar }); this.camera.updateMatrixWorld();
     if (this.noRender) return;
     // the colour plates sit almost square, and slip apart when something hits hard
     const cu = this.comic.uniforms; cu.uFlash.value = this.fx.flashAmt; cu.uImpact.value = this.fx.impactAmt > 0.3 ? 1 : 0;
-    cu.uSlip.value = (this.ar ? 0.15 : 0.32) + Math.min(1.2, this.fx.shakeAmt) * 2.6;
+    cu.uSlip.value = Math.max(0, Math.min(1.2, this.fx.shakeAmt) - 0.05) * 3;
     if (this.lowFx) this.renderer.render(this.scene, this.camera); else this.composer.render(dt);
     this.photos.take(); // while the picture is still on the canvas
 
@@ -669,4 +665,4 @@ class App {
   }
 }
 
-new App();
+loadHeroes().then(() => new App(), (e) => { console.error(e); document.getElementById('ww').textContent = 'Wobble World could not load. Check the connection and refresh the page.'; });

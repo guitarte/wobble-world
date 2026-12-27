@@ -2,6 +2,7 @@
 //   Dance Class:  learn four moves one at a time, then string them together.
 //   Dance Battle: freestyle turns in the spotlight, judged on energy, rhythm and style.
 // Music comes in three original styles: pop, K-pop and hip hop.
+import { lightBeam, halo } from '../props.js';
 import * as THREE from 'three';
 import { sceneToon, inkGroup } from '../toon.js';
 import { Rig, PLAYER_CSS, PLAYER_NAMES } from '../tracking.js';
@@ -10,6 +11,7 @@ import { Avatar, COACH } from '../avatar.js';
 
 const D = Math.PI / 180, RISE = 1.9;
 const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
+const CAM = 13; // how far the camera stands from the players
 const P = (aL, aR, o = {}) => ({ a: [aL, aR], c: 0, l: 0, s: 0, legs: [{ dx: 0, lift: 0 }, { dx: 0, lift: 0 }], ...o });
 const DOWN = [18, 12], HIP = [50, -100];
 
@@ -153,16 +155,40 @@ function picto(pose) {
 }
 const intentFor = (pose, extra = {}) => ({ arms: pose.a, crouch: pose.c, lean: pose.l * D, sway: pose.s, legs: pose.legs, snap: 20, followPointer: false, ...extra });
 
+// The riser: dark panels with light bars, like the front of a concert stage.
+function riserTex(accent) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const g = c.getContext('2d'), a = new THREE.Color(accent), hx = (k) => '#' + a.clone().lerp(new THREE.Color(k < 0 ? 0x120a2e : 0xffffff), Math.abs(k)).getHexString();
+  g.fillStyle = '#2b1a5c'; g.fillRect(0, 0, 1024, 128);
+  for (let i = 0; i < 16; i++) { const x = i * 64; g.fillStyle = i % 2 ? '#33206c' : '#2b1a5c'; g.fillRect(x, 0, 64, 128); g.fillStyle = '#1a0f2e'; g.fillRect(x, 0, 4, 128); g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(x + 4, 0, 3, 128); const n = 3 + (i * 5) % 4; for (let k = 0; k < 6; k++) { g.fillStyle = k < n ? hx(k > 3 ? 0.35 : 0) : hx(-0.72); g.fillRect(x + 16, 104 - k * 13, 36, 9); } }
+  g.fillStyle = '#1a0f2e'; g.fillRect(0, 16, 1024, 5); g.fillStyle = hx(0.2); g.fillRect(0, 0, 1024, 16); g.fillStyle = '#1a0f2e'; g.fillRect(0, 118, 1024, 10);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(2, 1); t.anisotropy = 4; return t;
+}
+
+// The move cards go on whichever side of the screen has nobody standing in it.
+const clearSide = (app, who) => { const xs = app.tracker.players.filter(p => p && (who === undefined || p.slot === who)).map(p => p.j.hipC.x); return xs.length > 0 && Math.min(...xs) < -4.2 && Math.max(...xs) < 4.6; };
 export class Coach {
   constructor(app, accent) {
     this.app = app; this.rig = new Rig(); this.holder = new THREE.Group(); this.holder.position.z = -4.5; app.root.add(this.holder);
-    this.avatar = new Avatar({ ...COACH, accent, shoe: accent }); this.holder.add(this.avatar.group); this.h = 4.8; this.rise = RISE; this.wide = 1; this.x = 0; this.P = null;
-    const riser = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.1, RISE, 40), sceneToon(0x3a1c6e, { emissive: accent, emissiveIntensity: 0.25 }));
+    this.avatar = new Avatar({ ...COACH, accent, shoe: accent }); this.holder.add(this.avatar.group); this.h = 4.8; this.rise = RISE; this.wide = 1; this.x = 0; this.P = null; this.roam = false; this.spotX = this.vx = this.stay = 0;
+    const riser = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.1, RISE, 40), sceneToon(0xffffff, { map: riserTex(accent) }));
     this.riser = riser; this.holder.add(riser); inkGroup(riser);
     this.rim = new THREE.Mesh(new THREE.TorusGeometry(2.62, 0.07, 8, 60), new THREE.MeshBasicMaterial({ color: accent })); this.rim.rotation.x = Math.PI / 2; this.holder.add(this.rim);
   }
+  // Nobody can copy a teacher they are standing in front of: she glides, riser and all, to
+  // the widest gap between the players, and only when the gap is clearly better than hers.
+  makeRoom(dt) {
+    const k = CAM / (CAM + 4.5), xs = this.app.tracker.players.filter(Boolean).map(p => p.j.hipC.x);
+    const room = (x) => Math.min(2.6, ...xs.map(q => Math.abs(q - x * k))) - Math.abs(x) * 0.06;
+    let best = 0; for (const x of [2.9, -2.9, 5.2, -5.2]) if (room(x) > room(best) + 0.05) best = x;
+    this.stay = best !== this.spotX && room(best) > room(this.spotX) + 0.6 ? this.stay + dt : 0;
+    if (this.stay > 0.8 || this.placed === undefined) { this.spotX = best; this.stay = 0; }
+    const h = this.holder.position; if (this.placed === undefined && xs.length) { this.placed = true; h.x = this.spotX; }
+    const d = this.spotX - h.x; this.vx += (clamp(d * 3, -5, 5) - this.vx) * Math.min(1, dt * 10); h.x += this.vx * dt;
+  }
+  get headAt() { const h = this.rig.j.head; return { x: h.x + this.holder.position.x, y: h.y }; }
   update(pose, dt, t) {
-    const floor = this.app.floorY, R = this.rise; this.riser.position.y = floor + R / 2; this.riser.scale.set(this.wide, R / RISE, this.wide); this.rim.position.y = floor + R + 0.02;
+    if (this.roam) this.makeRoom(dt);
+    const floor = this.app.floorY, R = this.rise; this.riser.position.set(this.x, floor + R / 2, 0); this.riser.scale.set(this.wide, R / RISE, this.wide); this.rim.position.set(this.x, floor + R + 0.02, 0);
     const step = Math.floor(t * 12); // the coach is animated "on twos", like a comic in motion
     if (step !== this.step || !this.P) {
       this.step = step; this.P = buildSkeleton({ x: this.x, floor: floor + R, h: this.h, crouch: pose.c, lean: pose.l * D, sway: pose.s, arms: pose.a, legs: pose.legs, jump: pose.j || 0 }, this.P);
@@ -178,20 +204,20 @@ class DanceBase {
     this.app = app; this.genre = GENRES[opts.genre || 'pop'];
     this.lesson = opts.lesson != null ? ((opts.lesson % this.genre.lessons.length) + this.genre.lessons.length) % this.genre.lessons.length : lessonOf(this.genre);
     this.moves = this.pickMoves().map(id => MOVES[id]);
-    this.coach = new Coach(app, this.genre.accent); this.clock = 0; this.b0 = null; this.done = false; this.lastBeat = -1; this.idlePose = P(DOWN, DOWN);
+    this.coach = new Coach(app, this.genre.accent); this.coach.roam = true; this.clock = 0; this.b0 = null; this.done = false; this.lastBeat = -1; this.idlePose = P(DOWN, DOWN);
   }
   pickMoves() { return this.genre.lessons[this.lesson]; }
   beatNow() { const a = this.app.audio; return a.ready && a.track ? a.beat : this.clock * (a.bpm / 60); }
   idle(dt, t) { this.clock += dt; this.coach.update(poseAt(this.moves[0], this.beatNow()), dt, t); }
   start() { this.b0 = Math.ceil((this.beatNow() + 0.5) / 4) * 4; }
-  lookTarget() { return { x: this.coach.rig.j.head.x, y: this.coach.rig.j.head.y }; }
+  lookTarget() { return this.coach.headAt; }
   dispose() { this.coach.avatar.dispose(); }
 }
 
 // ------------------------------------------------------------------ Dance Class
 const WATCH = 8, DANCE = 12;
 export class DanceClass extends DanceBase {
-  static id = 'lesson'; static title = 'Dance Class'; static blurb = 'Learn real moves with Coach Dot'; static icon = 'lesson'; static dance = true;
+  static id = 'lesson'; static squeeze = 0.2; static title = 'Dance Class'; static blurb = 'Learn real moves with Coach Dot'; static icon = 'lesson'; static dance = true;
   static colors = ['#ff6fb5', '#8a3bd6']; static theme = 'stage'; static stars = [2400, 4200, 5800];
   static howto = ['Watch Coach Dot show a move', 'Then copy it in time with the beat', 'You are a mirror: move the same side as the coach', 'Finish with the whole routine'];
 
@@ -211,15 +237,15 @@ export class DanceClass extends DanceBase {
     const seg = this.segs.find(s => beat < s.at + s.beats); const local = beat - seg.at, n = seg.move.keys.length;
     if (seg !== this.seg) {
       this.seg = seg;
-      if (seg.mode === 'watch') { hud.banner(seg.move.name, '#fff', 1.5, 'Watch the coach'); audio.ding(); }
-      else if (seg.mode === 'dance') { hud.banner('Your turn!', '#ffd23f', 1.1); audio.go(); }
+      if (seg.mode === 'watch') { hud.banner(seg.move.name, '#fff', 1.5, 'Watch the coach', 'call'); audio.ding(); }
+      else if (seg.mode === 'dance') { hud.banner('Your turn!', '#ffd23f', 1.1, '', 'call'); audio.go(); }
       else if (seg === this.segs.find(s => s.mode === 'remix')) { hud.banner('The whole routine!', '#ffd23f', 1.5); audio.cheer(1.2); audio.hype(true); fx.speedLines(); }
       hud.setStatus(seg.mode === 'remix' ? `Routine: ${seg.move.name}` : `Move ${seg.i + 1} of 4: ${seg.move.name}`);
       hud.hint(seg.mode === 'remix' ? '' : seg.move.tip); // what a teacher would say, for as long as the move is being learned
     }
     // the move strip shows four counts at a time; an eight-count move turns the page
     const page = Math.floor(local / 4) % (n / 4) * 4;
-    hud.side(`<h4>${seg.move.name}</h4>` + seg.move.keys.slice(page, page + 4).map((k, i) => `<div class="pic"><b>${page + i + 1}</b>${picto(k)}</div>`).join(''), this.genre.colors[0]);
+    hud.side(`<h4>${seg.move.name}</h4>` + seg.move.keys.slice(page, page + 4).map((k, i) => `<div class="pic"><b>${page + i + 1}</b>${picto(k)}</div>`).join(''), this.genre.colors[0], clearSide(this.app));
     hud.sideActive(Math.floor(local) % 4);
     this.pose = poseAt(seg.move, local); this.coach.update(this.pose, dt, t);
     hud.setTimer(Math.ceil((this.total - beat) / (audio.bpm / 60)));
@@ -263,13 +289,13 @@ const styleFor = (m) => { const k = m.keys[m.sig], kf = flip(k); return { name: 
 const TURN = 8, FINALE = 16;
 
 export class DanceBattle extends DanceBase {
-  static id = 'battle'; static title = 'Dance Battle'; static blurb = 'Freestyle in the spotlight'; static icon = 'battle'; static dance = true;
+  static id = 'battle'; static squeeze = 0.2; static title = 'Dance Battle'; static blurb = 'Freestyle in the spotlight'; static icon = 'battle'; static dance = true;
   static colors = ['#ffb347', '#d6306f']; static theme = 'stage'; static stars = [1200, 2200, 3200];
   static howto = ['Take turns to freestyle in the spotlight', 'Move big, move on the beat, and mix up your moves', 'Hit the challenge move for a bonus', 'Everyone dances the finale, then FREEZE!'];
 
   constructor(app, opts) {
     super(app, opts);
-    this.spot = new THREE.Mesh(new THREE.ConeGeometry(2.6, 20, 32, 1, true).translate(0, -10, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    this.spot = lightBeam(0xffcf8c, 0.3); this.spot.scale.set(4.4, 11, 1); this.pool = halo(0xfff2d8, 0, 1); this.pool.rotation.x = -Math.PI / 2; this.pool.scale.set(2.9, 1.5, 1); app.root.add(this.pool);
     app.root.add(this.spot); this.spotX = 0; this.rival = 0; this.turnIdx = -1; this.turnScore = 0; this.lastPlayerTurn = 420;
     // this battle's style moves: five real ones from the chosen music style, and the basics
     const real = this.moves.filter(m => m.sig != null).sort(() => Math.random() - 0.5).slice(0, 5).map(styleFor);
@@ -287,8 +313,8 @@ export class DanceBattle extends DanceBase {
   }
   beginTurn(i, players) {
     const { hud, audio } = this.app; this.turnIdx = i; const tn = this.turns[i]; this.turnScore = 0; this.tags = new Set(); this.promptDone = false; this.eAcc = 0; this.nearMax = 0; this.midE = 0;
-    if (tn.who === 'cpu') { hud.banner('DJ Dot\'s turn', '#ff8fd0', 1.4, 'Watch and get ready'); this.cpuTarget = Math.max(260, this.lastPlayerTurn * (0.78 + Math.random() * 0.3)); }
-    else { hud.banner(`${PLAYER_NAMES[tn.who]}'s turn!`, PLAYER_CSS[tn.who], 1.6, 'Challenge: ' + tn.prompt.name); }
+    if (tn.who === 'cpu') { hud.banner('DJ Dot\'s turn', '#ff8fd0', 1.4, 'Watch and get ready', 'call'); this.cpuTarget = Math.max(260, this.lastPlayerTurn * (0.78 + Math.random() * 0.3)); }
+    else { hud.banner(`${PLAYER_NAMES[tn.who]}'s turn!`, PLAYER_CSS[tn.who], 1.6, 'Challenge: ' + tn.prompt.name, 'call'); }
     hud.setStatus(tn.who === 'cpu' ? 'DJ Dot is dancing' : 'Challenge: ' + tn.prompt.name); audio.ding(tn.who === 'cpu' ? 76 : 84); this.styleCard(tn.who);
   }
   endTurn() {
@@ -301,7 +327,7 @@ export class DanceBattle extends DanceBase {
   styleCard(who) {
     const hud = this.app.hud; if (who === 'cpu' || who === undefined) { hud.side(''); return; }
     const pr = this.turns[this.turnIdx]?.prompt, done = (n) => this.tags.has(who + n);
-    hud.side((pr?.key ? `<h4>Challenge</h4><div class="pic ${this.promptDone ? '' : 'on'}">${picto(pr.key)}</div>` : '') + '<h4>Style moves</h4>' + this.styles.map(st => `<div class="tagrow ${done(st.name) ? 'on' : ''}">${st.name}</div>`).join(''), PLAYER_CSS[who]);
+    hud.side((pr?.key ? `<h4>Challenge</h4><div class="pic ${this.promptDone ? '' : 'on'}">${picto(pr.key)}</div>` : '') + '<h4>Style moves</h4>' + this.styles.map(st => `<div class="tagrow ${done(st.name) ? 'on' : ''}">${st.name}</div>`).join(''), PLAYER_CSS[who], clearSide(this.app, who));
   }
   give(p, pts, text, cls = 'small', color) { this.turnScore += pts; this.app.addScore(p.slot, pts, { x: p.j.head.x + (Math.random() - 0.5) * 1.5, y: p.j.head.y + 1.2 + Math.random() * 0.6 }, { text, cls, color }); }
 
@@ -331,7 +357,7 @@ export class DanceBattle extends DanceBase {
       return;
     }
     if (beat >= this.total) {
-      this.phase = 'freeze'; this.moved = new Set(); for (const p of players) p._wig = 0; this.spot.material.opacity = 0; hud.banner('FREEZE!', '#9fe8ff', 2.6, 'Hold your pose'); fx.speedLines(); hud.side(''); hud.setStatus('Freeze!'); audio.scratch(); audio.freeze(); audio.setMuffle(true); return;
+      this.phase = 'freeze'; this.moved = new Set(); for (const p of players) p._wig = 0; this.shine(0); hud.banner('FREEZE!', '#9fe8ff', 2.6, 'Hold your pose'); fx.speedLines(); hud.side(''); hud.setStatus('Freeze!'); audio.scratch(); audio.freeze(); audio.setMuffle(true); return;
     }
     const ti = Math.floor(beat / TURN);
     if (ti < this.turns.length) { if (ti !== this.turnIdx) { if (this.turnIdx >= 0) this.endTurn(); this.beginTurn(ti, players); } }
@@ -342,9 +368,9 @@ export class DanceBattle extends DanceBase {
     const f = beat - Math.floor(beat), bi = Math.floor(beat), onBeat = this.lastBeat !== bi; if (onBeat) this.lastBeat = bi;
 
     // spotlight follows whoever has the floor
-    let sx = null; if (tn?.who === 'cpu') sx = 0; else if (act.length === 1) sx = act[0].j.hipC.x;
-    if (sx !== null) { this.spotX += (sx - this.spotX) * Math.min(1, dt * 6); this.spot.position.set(this.spotX, floor + 20, tn?.who === 'cpu' ? -4.5 : 0); this.spot.material.opacity = 0.06 + 0.04 * this.app.env.beatPulse; }
-    else this.spot.material.opacity = 0;
+    let sx = null; if (tn?.who === 'cpu') sx = this.coach.holder.position.x; else if (act.length === 1) sx = act[0].j.hipC.x;
+    if (sx !== null) { this.spotX += (sx - this.spotX) * Math.min(1, dt * 6); const z = tn?.who === 'cpu' ? -4.6 : -0.8, lift = tn?.who === 'cpu' ? this.coach.rise : 0; this.spot.position.set(this.spotX, floor + 11 + lift, z); this.pool.position.set(this.spotX, floor + 0.04 + lift, z + 0.3); this.shine(0.34 + 0.12 * this.app.env.beatPulse); }
+    else this.shine(0);
 
     if (tn?.who === 'cpu') { this.rival += this.cpuTarget / TURN * (audio.bpm / 60) * dt; this.rivalChip(); return; }
     for (const p of act) {
@@ -383,7 +409,8 @@ export class DanceBattle extends DanceBase {
     if (local > 6) { it.arms = [[20, -110], [150, 0]]; it.crouch = 0.8; }
     return it;
   }
-  dispose() { super.dispose(); this.spot.removeFromParent(); this.app.audio.setMuffle(false); }
+  shine(o) { this.spot.material.uniforms.uO.value = o; this.pool.material.glow = o * 1.3; this.spot.visible = this.pool.visible = o > 0.01; }
+  dispose() { super.dispose(); this.spot.removeFromParent(); this.pool.removeFromParent(); this.app.audio.setMuffle(false); }
 }
 
 // for the move sheet used when checking the drawings

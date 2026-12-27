@@ -3,65 +3,47 @@
 // spiky urchins to avoid, and King Jelly, who shows up for the finale.
 import * as THREE from 'three';
 import { toonMat, inkMat, inked, shadeOf, INK } from '../toon.js';
+import { bellG, armsG, starG, face, cutout } from '../props.js';
 
-const sph = new THREE.SphereGeometry(1, 24, 16);
-const dome = new THREE.SphereGeometry(1, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.6);
-const skirt = new THREE.TorusGeometry(0.93, 0.13, 8, 28);
-const tent = new THREE.CylinderGeometry(0.075, 0.03, 1, 6); tent.translate(0, -0.5, 0);
-const spike = new THREE.ConeGeometry(0.17, 0.62, 8); spike.translate(0, 0.3, 0);
-const crownG = new THREE.ConeGeometry(0.2, 0.5, 4); crownG.translate(0, 0.25, 0);
-const disc = new THREE.CircleGeometry(1, 20);
+const INKW = inkMat(0.036, INK, true);
+const spike = new THREE.ConeGeometry(0.15, 0.72, 12); spike.translate(0, 0.32, 0);
 const COLORS = [0xff6fa8, 0x4fd8ff, 0xa97bff, 0x5df0a0, 0xff9a4d];
 const rnd = (a, b) => a + Math.random() * (b - a);
 const hex = (c) => '#' + new THREE.Color(c).getHexString();
-const inkM = new THREE.MeshBasicMaterial({ color: INK }), whiteM = new THREE.MeshBasicMaterial({ color: 0xffffff }), blushM = new THREE.MeshBasicMaterial({ color: 0xff3d7a, transparent: true, opacity: 0.55 });
 const INKS = inkMat(0.045), INK_BIG = inkMat(0.06);
-const smileG = new THREE.TorusGeometry(0.13, 0.03, 6, 12, Math.PI);
 
-function face(g, z, y, s, angry) {
-  for (const sg of [-1, 1]) {
-    const w = new THREE.Mesh(disc, whiteM); w.scale.set(0.17 * s, 0.2 * s, 1); w.position.set(sg * 0.3 * s, y, z); g.add(w);
-    const k = new THREE.Mesh(disc, inkM); k.scale.set(0.1 * s, 0.13 * s, 1); k.position.set(sg * 0.28 * s, y - 0.02 * s, z + 0.01); g.add(k);
-    const h = new THREE.Mesh(disc, whiteM); h.scale.setScalar(0.04 * s); h.position.set(sg * 0.28 * s - 0.03 * s, y + 0.04 * s, z + 0.02); g.add(h);
-    const b = new THREE.Mesh(disc, blushM); b.scale.set(0.12 * s, 0.07 * s, 1); b.position.set(sg * 0.52 * s, y - 0.2 * s, z - 0.03); g.add(b);
-    if (angry) { const br = new THREE.Mesh(disc, inkM); br.scale.set(0.2 * s, 0.045 * s, 1); br.position.set(sg * 0.3 * s, y + 0.24 * s, z + 0.02); br.rotation.z = -sg * 0.45; g.add(br); }
-  }
-  const m = new THREE.Mesh(smileG, inkM); m.scale.setScalar(s); m.position.set(0, y - 0.14 * s, z + 0.01); m.rotation.z = angry ? 0 : Math.PI; if (angry) m.position.y -= 0.14 * s; g.add(m);
-}
-
-function makeJelly(type) {
-  const g = new THREE.Group(), king = type === 'king';
-  const color = type === 'gold' ? 0xffd23f : king ? 0xb04dff : type === 'rainbow' ? 0xffffff : COLORS[Math.floor(Math.random() * COLORS.length)];
-  const mat = toonMat(color, { rim: 0xffffff, rimAmt: 0.8, side: THREE.DoubleSide }), light = toonMat(new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.45));
-  const d = inked(dome, mat, king ? INK_BIG : INKS); d.scale.set(1, 0.95, 1); d.position.y = -0.15; g.add(d);
-  const sk = inked(skirt, light, king ? INK_BIG : INKS); sk.rotation.x = Math.PI / 2; sk.position.y = -0.42; sk.scale.set(1, 1, 1.1); g.add(sk);
-  const shine = new THREE.Mesh(disc, whiteM); shine.scale.set(0.2, 0.1, 1); shine.position.set(-0.42, 0.42, 0.72); shine.rotation.z = 0.6; g.add(shine);
-  const tents = [];
-  for (let i = 0; i < 5; i++) { const t = new THREE.Mesh(tent, light); t.position.set((i - 2) * 0.32, -0.5, 0.1 * (i % 2)); t.scale.y = rnd(0.7, 1.1); g.add(t); tents.push(t); }
-  face(g, 0.93, 0.0, king ? 0.8 : 1, king);
-  if (type === 'gold') { const st = new THREE.Mesh(crownG, whiteM); st.scale.set(0.5, 0.5, 0.2); st.position.set(0, 0.74, 0); g.add(st); }
+const crownG = () => cutout('crown', (() => { const s = new THREE.Shape(); s.moveTo(-0.5, 0); s.lineTo(-0.56, 0.42); s.lineTo(-0.28, 0.2); s.lineTo(0, 0.56); s.lineTo(0.28, 0.2); s.lineTo(0.56, 0.42); s.lineTo(0.5, 0); s.closePath(); return s; })(), 0.2, 0.04);
+export function makeJelly(type) {
+  const g = new THREE.Group(), king = type === 'king', gold = type === 'gold';
+  const color = gold ? 0xffc824 : king ? 0xb04dff : type === 'rainbow' ? 0xffffff : COLORS[Math.floor(Math.random() * COLORS.length)];
+  const pale = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.5), ink = king ? INK_BIG : INKS;
+  const mat = toonMat(color, { rim: 0xffffff, rimAmt: 0.8, spec: 1 }), light = toonMat(pale, { wave: true, spec: 0 }), frill = toonMat(pale, { spec: 0 });
+  const arms = inked(armsG(king ? 11 : 7), light, INKW); arms.position.y = -0.28; g.add(arms);
+  const under = inked(bellG(), frill, ink); under.scale.set(0.84, 0.7, 0.84); under.position.y = -0.34; under.rotation.y = 0.35; g.add(under);
+  const bell = inked(bellG(), mat, ink); bell.scale.set(1, 1.12, 1); bell.position.y = -0.22; g.add(bell);
+  for (const [x, y, s] of [[0.42, 0.55, 0.10], [0.62, 0.34, 0.06], [0.22, 0.72, 0.055]]) { const d = new THREE.Mesh(spotG, frill); d.scale.setScalar(s); d.position.set(x, y, Math.sqrt(Math.max(0, 1 - x * x - (y + 0.22) ** 2 / 1.25)) - 0.02); g.add(d); }
+  const f = face(g, 0.98, 0.27, king ? 0.80 : 0.82, king ? 'angry' : gold ? 'wow' : pickMood(), 0.44, king ? '#ff4d8d' : gold ? '#ff8a1e' : '#3a8bff');
+  if (gold) { const st = inked(starG(), frill, INKS); st.scale.setScalar(0.3); st.position.set(0, 1.02, 0.1); g.add(st); }
   if (king) {
-    const gold = toonMat(0xffd23f, { rim: 0xffffff });
-    const band = inked(new THREE.CylinderGeometry(0.46, 0.5, 0.16, 16), gold, INKS); band.position.y = 0.76; g.add(band);
-    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, c = inked(crownG, gold, INKS); c.position.set(Math.cos(a) * 0.4, 0.8, Math.sin(a) * 0.4); c.scale.set(0.8, 0.8 + (i % 2) * 0.3, 0.8); g.add(c); }
-    const gem = new THREE.Mesh(sph, new THREE.MeshBasicMaterial({ color: 0xff4d6d })); gem.scale.setScalar(0.09); gem.position.set(0, 0.78, 0.5); g.add(gem);
+    const m = toonMat(0xffc824), c = inked(crownG(), m, INKS); c.position.set(0, 0.74, 0.12); c.rotation.x = -0.1; c.scale.setScalar(1.05); g.add(c);
+    for (const [x, col] of [[-0.3, 0x23c8ff], [0, 0xff4d6d], [0.3, 0x23c8ff]]) { const j = inked(spotG, toonMat(col), INK_THIN); j.scale.setScalar(x ? 0.06 : 0.085); j.position.set(x, 0.86, 0.27); g.add(j); }
   }
-  g.userData = { mat, light, tents, color, dome: d };
+  g.userData = { mat, light, frill, color, face: f, dome: bell };
   return g;
 }
+const spotG = new THREE.SphereGeometry(1, 16, 12), INK_THIN = inkMat(0.026);
+const pickMood = () => (Math.random() < 0.3 ? 'glad' : 'happy');
 function makeUrchin() {
-  const g = new THREE.Group();
-  const m = toonMat(0x4a2378, { rim: 0xff4f7d }), tip = toonMat(0xff4f7d);
-  const body = inked(sph, m, INKS); body.scale.setScalar(0.62); g.add(body);
-  for (let i = 0; i < 14; i++) { const s = inked(spike, i % 3 ? m : tip, INKS); const v = new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-0.5, 0.5)).normalize(); s.position.copy(v).multiplyScalar(0.5); s.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v); g.add(s); }
-  for (const sg of [-1, 1]) {
-    const e = new THREE.Mesh(disc, whiteM); e.scale.set(0.15, 0.11, 1); e.position.set(sg * 0.22, 0.06, 0.64); e.rotation.z = -sg * 0.5; g.add(e);
-    const k = new THREE.Mesh(disc, inkM); k.scale.setScalar(0.055); k.position.set(sg * 0.2, 0.04, 0.65); g.add(k);
-    const br = new THREE.Mesh(disc, inkM); br.scale.set(0.2, 0.05, 1); br.position.set(sg * 0.22, 0.2, 0.66); br.rotation.z = -sg * 0.6; g.add(br);
-  }
-  g.userData = { color: 0xff4f7d, tents: [], mat: m };
+  const g = new THREE.Group(), m = toonMat(0x4a2378, { rim: 0xff4f7d, spec: 0 }), tip = toonMat(0xff4f7d);
+  // two rings of spines and a crest, evenly spread, so it reads as a spiky ball from any turn
+  for (let i = 0; i < 26; i++) { const u = 1 - (i + 0.5) / 26 * 1.5, r = Math.sqrt(Math.max(0, 1 - u * u)), a = i * 2.39996; const s = inked(spike, i % 3 ? m : tip, INKS), v = new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, u * 0.72 - 0.16).normalize(); if (v.z > 0.72) continue; s.position.copy(v).multiplyScalar(0.5); s.quaternion.setFromUnitVectors(UP, v); s.scale.y = 0.85 + (i % 4) * 0.12; g.add(s); }
+  const body = inked(spotG, m, INKS); body.scale.setScalar(0.64); g.add(body);
+  const f = face(g, 0.65, 0.02, 0.6, 'angry', 0.44, '#ff3d6a');
+  g.userData = { color: 0xff4f7d, face: f, mat: m, spin: g.children.slice(0, -2) };
   return g;
 }
+const UP = new THREE.Vector3(0, 1, 0);
+const WHITE = new THREE.Color(0xffffff);
 const POPS = ['POP!', 'BLOOP!', 'SPLISH!', 'PLOP!'];
 
 export class JellyJam {
@@ -117,18 +99,18 @@ export class JellyJam {
 
     for (let i = this.items.length - 1; i >= 0; i--) {
       const it = this.items[i], m = it.mesh, ud = m.userData;
-      if (it.dead > 0) { it.dead -= dt * 5; const f = Math.floor((1 - it.dead) * 4) / 4; m.scale.setScalar(it.r * (1 + f * 0.9)); if (it.dead <= 0) { m.removeFromParent(); this.items.splice(i, 1); } continue; }
+      if (it.dead > 0) { if (ud.face) ud.face.visible = false; it.dead -= dt * 7; const f = 1 - Math.max(0, it.dead); m.scale.setScalar(it.r * (f < 0.3 ? 1 + f * 0.6 : 1.18 * (1 - f) / 0.7)); // squeezes shut inside its burst
+        if (it.dead <= 0) { m.removeFromParent(); this.items.splice(i, 1); } continue; }
       it.age += dt; it.cool -= dt; it.squash = Math.max(0, it.squash - dt * 5);
       const pulse = Math.sin(t * 4 + it.ph), grow = Math.min(1, it.age * 4);
       if (it.type === 'king') { this.updateKing(it, dt, t, players, pulse); continue; }
       it.y += it.vy * dt; it.x += (Math.sin(t * 1.3 + it.ph) * 0.7 + it.vx) * dt; it.vx *= Math.exp(-2 * dt);
       m.position.set(it.x, it.y, 0);
-      if (it.type === 'urchin') { m.scale.setScalar(it.r * grow * 1.15); m.rotation.z = t * 0.8 + it.ph; }
+      if (it.type === 'urchin') { m.scale.setScalar(it.r * grow * 1.15); m.rotation.z = Math.sin(t * 1.7 + it.ph) * 0.5; }
       else {
         const q = it.squash;
         m.scale.set(it.r * grow * (1 - pulse * 0.08 + q * 0.2), it.r * grow * (1 + pulse * 0.1 - q * 0.2), it.r * grow); m.rotation.z = Math.sin(t * 1.3 + it.ph) * 0.2;
-        ud.tents.forEach((tn, k) => { tn.rotation.z = Math.sin(t * 5 + it.ph + k) * 0.35; });
-        if (it.type === 'rainbow') { const c = ud.mat.uniforms.uColor.value.setHSL((t * 0.4 + it.hue) % 1, 0.95, 0.6); ud.mat.uniforms.uShade.value.copy(shadeOf(c)); ud.light.uniforms.uColor.value.copy(c).lerp(whiteM.color, 0.5); }
+        if (it.type === 'rainbow') { const c = ud.mat.uniforms.uColor.value.setHSL((t * 0.4 + it.hue) % 1, 0.95, 0.6); ud.mat.uniforms.uShade.value.copy(shadeOf(c)); for (const q of [ud.light, ud.frill]) { q.uniforms.uColor.value.copy(c).lerp(WHITE, 0.5); q.uniforms.uShade.value.copy(shadeOf(q.uniforms.uColor.value)); } }
       }
       if (it.type === 'gold' && Math.random() < dt * 20) fx.spawn(it.x + rnd(-0.4, 0.4), it.y + rnd(-0.4, 0.4), 0.3, 0, -0.5, 0, 0xffd23f, 0.16, 0.5, 0, 1);
       if (it.y > 5.8 + it.r) { m.removeFromParent(); this.items.splice(i, 1); continue; }
@@ -148,7 +130,7 @@ export class JellyJam {
         this.app.addScore(s, -30, { x: it.x, y: it.y - 0.9 }, { text: '-30', color: '#ff7a9a', sub: '' }); this.app.avatars[s]?.ouch(); it.dead = 1; continue;
       }
       it.hp--; it.cool = 0.25;
-      if (it.hp > 0) { audio.block(it.hp * 3); fx.burst(pos, { count: 12, color: ud.color, speed: 5 }); fx.pow(pos, 0xffffff, 0.8); it.squash = 1; it.vy += 0.6; it.r *= 0.92; this.app.addScore(s, 5, pos, { cls: 'small' }); continue; }
+      if (it.hp > 0) { audio.block(it.hp * 3); fx.burst(pos, { count: 12, color: ud.color, speed: 5 }); fx.pow(pos, 0xffffff, 0.8); it.squash = 1; ud.face?.userData.mood('ouch'); it.vy += 0.6; it.r *= 0.92; this.app.addScore(s, 5, pos, { cls: 'small' }); continue; }
       this.combo[s]++; this.comboT[s] = 2.2; const c = this.combo[s]; const mult = Math.min(5, 1 + Math.floor(c / 5)) * (this.frenzy > 0 ? 2 : 1);
       const base = it.type === 'gold' ? 50 : it.type === 'big' ? 30 : it.type === 'rainbow' ? 100 : 10;
       this.app.addScore(s, base * mult, pos, { sub: mult > 1 ? 'x' + mult : '', cls: it.type === 'norm' ? '' : 'big', color: it.type === 'gold' ? '#ffd23f' : undefined });
@@ -170,8 +152,7 @@ export class JellyJam {
     it.x += (Math.sin(t * 0.7) * 3.6 - it.x) * Math.min(1, dt * 1.5); it.y += (1.9 + Math.sin(t * 1.1) * 0.6 - it.y) * Math.min(1, dt * 1.6);
     m.position.set(it.x + (Math.random() - 0.5) * q * 0.15, it.y, -0.3);
     m.scale.set(it.r * (1 + q * 0.18 - pulse * 0.05), it.r * (1 - q * 0.2 + pulse * 0.06), it.r); m.rotation.z = Math.sin(t * 1.3) * 0.12;
-    ud.tents.forEach((tn, k) => { tn.rotation.z = Math.sin(t * 5 + k) * 0.35; });
-    ud.mat.uniforms.uFlash.value = ud.light.uniforms.uFlash.value = q > 0.75 ? 0.5 : 0;
+    ud.face.userData.mood(q > 0.3 ? 'ouch' : 'angry'); ud.mat.uniforms.uFlash.value = ud.light.uniforms.uFlash.value = q > 0.75 ? 0.5 : 0;
     for (const p of players) for (let h = 0; h < 2; h++) {
       const hd = p.rig.hands[h]; if (it.cool > 0 || it.hp <= 0 || Math.hypot(hd.x - it.x, hd.y - it.y) > it.r + 0.3 * p.rig.S || p.rig.handVel[h].length() < 2.2 * p.rig.S) continue;
       const pos = { x: (hd.x + it.x) / 2, y: (hd.y + it.y) / 2, z: 0.6 };

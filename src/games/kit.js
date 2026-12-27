@@ -2,6 +2,7 @@
 // folded-paper meshes and touch tests.
 import * as THREE from 'three';
 import { inkMat, inked, INK } from '../toon.js';
+import { face, starG } from '../props.js';
 
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -19,7 +20,7 @@ export const GEO = {
   torus: new THREE.TorusGeometry(1, 0.16, 10, 36),
   ring: new THREE.RingGeometry(0.84, 1, 40),
   smile: new THREE.TorusGeometry(0.13, 0.03, 6, 12, Math.PI),
-  star: (() => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 0.46 : 1; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } const g = new THREE.ExtrudeGeometry(s, { depth: 0.3, bevelEnabled: false }); g.translate(0, 0, -0.15); return g; })(),
+  get star() { return starG(); },
 };
 export const INKS = inkMat(0.045), INK_THIN = inkMat(0.028), INK_BIG = inkMat(0.065);
 export const inkM = new THREE.MeshBasicMaterial({ color: INK }), whiteM = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -28,25 +29,11 @@ export const flat = (color, o = {}) => new THREE.MeshBasicMaterial({ color, ...o
 export const glowM = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
 export { inked };
 
-// Two eyes, blush and a mouth on the front of something round. mood: happy | angry | wow | sleepy
-export function addFace(g, z, y = 0, s = 1, mood = 'happy') {
-  const parts = [];
-  for (const sg of [-1, 1]) {
-    const w = new THREE.Mesh(GEO.disc, whiteM); w.scale.set(0.17 * s, (mood === 'sleepy' ? 0.05 : 0.2) * s, 1); w.position.set(sg * 0.3 * s, y, z); g.add(w);
-    const k = new THREE.Mesh(GEO.disc, inkM); k.scale.set(0.1 * s, (mood === 'sleepy' ? 0.04 : 0.13) * s, 1); k.position.set(sg * 0.28 * s, y - 0.02 * s, z + 0.01); g.add(k);
-    const h = new THREE.Mesh(GEO.disc, whiteM); h.scale.setScalar(0.04 * s); h.position.set(sg * 0.28 * s - 0.03 * s, y + 0.04 * s, z + 0.02); g.add(h);
-    const b = new THREE.Mesh(GEO.disc, blushM); b.scale.set(0.12 * s, 0.07 * s, 1); b.position.set(sg * 0.52 * s, y - 0.2 * s, z - 0.02); g.add(b);
-    if (mood === 'angry') { const br = new THREE.Mesh(GEO.disc, inkM); br.scale.set(0.2 * s, 0.045 * s, 1); br.position.set(sg * 0.3 * s, y + 0.24 * s, z + 0.02); br.rotation.z = -sg * 0.45; g.add(br); }
-    parts.push(w, k);
-  }
-  let m;
-  if (mood === 'wow') { m = new THREE.Mesh(GEO.disc, inkM); m.scale.set(0.08 * s, 0.1 * s, 1); m.position.set(0, y - 0.24 * s, z + 0.01); }
-  else { m = new THREE.Mesh(GEO.smile, inkM); m.scale.setScalar(s); m.position.set(0, y - (mood === 'angry' ? 0.28 : 0.14) * s, z + 0.01); m.rotation.z = mood === 'angry' ? 0 : Math.PI; }
-  g.add(m); return parts;
-}
+// A drawn face on the front of something round (or flat, with bow 0). mood: happy | glad | wow | angry | sleepy | ouch
+export function addFace(g, z, y = 0, s = 1, mood = 'happy', bow, iris) { return face(g, z, y + 0.06 * s, s * 0.86, mood, bow ?? Math.min(0.6, 0.43 * s / Math.max(0.2, z)), iris); }
 
 // Folded paper: flat facets for the colour, a rounded copy for the ink line so it stays unbroken.
-const FACETS = new Map();
+const FACETS = new Map(), INK_FLAT = new THREE.MeshBasicMaterial({ color: INK, side: THREE.DoubleSide });
 export function paper(geo, mat, ink = INKS) {
   let f = FACETS.get(geo);
   if (!f) {
@@ -57,7 +44,7 @@ export function paper(geo, mat, ink = INKS) {
     round.setAttribute('normal', new THREE.BufferAttribute(n, 3)); f = { facet, round }; FACETS.set(geo, f);
   }
   const m = new THREE.Mesh(f.facet, mat);
-  if (ink) { const h = new THREE.Mesh(f.round, ink); h.matrixAutoUpdate = false; m.add(h); m.userData.hull = h; }
+  if (ink) { const h = geo.userData.ink ? new THREE.Mesh(geo.userData.ink, INK_FLAT) : new THREE.Mesh(f.round, ink); h.matrixAutoUpdate = false; m.add(h); m.userData.hull = h; }
   return m;
 }
 

@@ -2,43 +2,62 @@
 // fast hand, chain several in one swing, and leave the thunder clouds alone.
 import * as THREE from 'three';
 import { toonMat } from '../toon.js';
+import { stormCloud, cutout } from '../props.js';
 import { rnd, pick, lerp, clamp, hex, GEO, INKS, INK_THIN, inkM, whiteM, flat, inked, addFace, paper, swing } from './kit.js';
 
-const DART = (() => { const g = new THREE.ConeGeometry(0.4, 1.5, 4); g.rotateZ(-Math.PI / 2); return g; })(); // nose along +x
-const WING = (() => { const s = new THREE.Shape(); s.moveTo(0.3, 0); s.lineTo(-0.8, 0.9); s.lineTo(-0.3, 0); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: 0.08, bevelEnabled: false }); g.translate(0, 0, -0.04); return g; })();
-const OCTA = new THREE.OctahedronGeometry(0.62), TETRA = new THREE.TetrahedronGeometry(0.8), EAR = new THREE.ConeGeometry(0.22, 0.5, 3), BIT = new THREE.TetrahedronGeometry(0.34);
+// Origami is flat triangles: list the corners, and each fold catches the light its own way.
+const fold = (t) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(t.flat(2), 3)); g.computeVertexNormals(); g.userData.ink = edge(t); return g; };
+// the ink behind a fold: every triangle grown outward along its own plane, so the union reads as one outline
+const edge = (t, w = 0.055) => {
+  const out = [], c = new THREE.Vector3(), V = (p) => new THREE.Vector3(...p); for (const tr of t) { const [a, b, d] = tr.map(V); c.copy(a).add(b).add(d).divideScalar(3); const n = b.clone().sub(a).cross(d.clone().sub(a)).normalize(), P = [a, b, d];
+    const grown = P.map((p, i) => { const q = P[(i + 2) % 3], r = P[(i + 1) % 3], u = p.clone().sub(q).normalize(), v = p.clone().sub(r).normalize(), m = u.clone().add(v), s = Math.max(0.6, Math.sqrt(Math.max(0, (1 - u.dot(v)) / 2))); if (m.length() < 0.05) m.copy(p).sub(c); return p.clone().addScaledVector(m.normalize(), w / s); });
+    for (const p of grown) { p.z -= 0.03; out.push(p.x, p.y, p.z); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3)); return g;
+};
+const mir = (t) => t.map(([a, b, c]) => [a, c, b].map(([x, y, z]) => [-x, y, z]));   // the other half of a face
+const FOX = [[[-0.70, 0.78, 0], [-0.62, 0.02, 0.04], [-0.02, 0.26, 0.20]], [[-0.62, 0.02, 0.04], [0, -0.72, 0.30], [-0.02, 0.26, 0.20]]];
+const FOX_G = fold([...FOX, ...mir(FOX)]), CHEEK = [[[-0.61, -0.02, 0.06], [-0.02, -0.71, 0.32], [-0.16, -0.10, 0.27]]], CHEEK_G = fold([...CHEEK, ...mir(CHEEK)]), INNER = [[[-0.62, 0.62, 0.04], [-0.58, 0.16, 0.07], [-0.30, 0.24, 0.15]]], INNER_G = fold([...INNER, ...mir(INNER)]);
+const FROG = [[[-0.72, 0.06, 0], [-0.30, -0.46, 0.08], [0, 0.02, 0.34]], [[-0.72, 0.06, 0], [0, 0.02, 0.34], [-0.28, 0.40, 0.10]], [[-0.30, -0.46, 0.08], [0, -0.40, 0.2], [0, 0.02, 0.34]], [[-0.28, 0.40, 0.10], [0, 0.02, 0.34], [0, 0.34, 0.16]]], FROG_G = fold([...FROG, ...mir(FROG)]);
+const LEG = [[[-0.72, 0.06, -0.02], [-1.02, -0.50, 0.02], [-0.40, -0.40, 0.04]], [[-0.30, -0.44, 0.02], [-0.62, -0.74, 0.06], [-0.10, -0.60, 0.04]]], LEG_G = fold([...LEG, ...mir(LEG)]);
+const CRANE_G = fold([[[-0.55, 0.0, 0], [0, -0.42, 0.16], [0, 0.14, 0.16]], [[0, 0.14, 0.16], [0, -0.42, 0.16], [0.52, 0.02, 0]], [[-0.50, 0.02, 0.03], [-0.40, -0.12, 0.06], [-1.15, 0.52, 0]], [[0.46, 0.06, 0.02], [0.36, -0.14, 0.06], [0.86, 0.72, 0]]]);
+const BEAK_G = fold([[[0.86, 0.72, 0.02], [0.74, 0.52, 0.03], [1.14, 0.46, 0]]]), WING_G = fold([[[-0.34, 0, 0], [0.36, 0, 0], [-0.16, 1.02, 0]], [[-0.34, 0, 0.001], [-0.16, 1.02, 0], [-0.44, 0.52, -0.05]]]);
+const BIT = new THREE.TetrahedronGeometry(0.34);
 const PAPER = [0xfff6e6, 0xffdbe6, 0xd9f4ff, 0xe6ffd9, 0xfff1ad], TIPS = [0xff5a78, 0x22d3c5, 0xffc531, 0x9d6bff, 0xff9248];
-const MATS = new Map(); const mat = (c, o) => { const k = c + (o ? 'r' : ''); if (!MATS.has(k)) MATS.set(k, toonMat(c, o || { rim: 0xffffff, rimAmt: 0.5 })); return MATS.get(k); };
+const MATS = new Map(); const mat = (c, o) => { const k = c + (o ? JSON.stringify(o) : ''); if (!MATS.has(k)) MATS.set(k, toonMat(c, { rim: 0xffffff, rimAmt: 0.5, spec: 0, side: THREE.DoubleSide, ...o })); return MATS.get(k); };
+const BOLT = () => cutout('bolt', (() => { const s = new THREE.Shape(); [[0.02, 0.42], [-0.26, -0.06], [-0.06, -0.04], [-0.14, -0.46], [0.24, 0.10], [0.04, 0.08], [0.20, 0.42]].forEach(([x, y], i) => s[i ? 'lineTo' : 'moveTo'](x, y)); s.closePath(); return s; })(), 0.08, 0.02);
 const WORDS = ['SNIP!', 'SWISH!', 'SHHHK!', 'CHOP!'];
 
-function critter(type) {
+export function critter(type) {
   const g = new THREE.Group(); let color = 0xffffff;
   if (type === 'cloud') {
-    color = 0x4a3a7a; const m = mat(color, { rim: 0xff4f7d });
-    for (const [x, y, s] of [[-0.5, -0.05, 0.5], [0, 0.12, 0.66], [0.52, -0.05, 0.48], [0.05, -0.2, 0.55]]) { const b = inked(GEO.sph, m, INKS); b.scale.setScalar(s); b.position.set(x, y, 0); g.add(b); }
-    addFace(g, 0.68, 0.08, 0.8, 'angry');
-    const bolt = inked(GEO.cone, mat(0xffd23f), INK_THIN); bolt.scale.set(0.16, 0.6, 0.1); bolt.position.set(0.05, -0.55, 0.2); bolt.rotation.z = Math.PI - 0.3; g.add(bolt);
+    color = 0x4a3a7a; g.add(stormCloud(INKS, toonMat(0x5a4a9a, { spec: 0, rim: 0xff4f7d })));
+    const bolt = inked(BOLT(), mat(0xffd23f), INK_THIN); bolt.position.set(0.12, -0.62, 0.2); bolt.scale.setScalar(0.85); g.add(bolt);
   } else if (type === 'star') {
-    color = 0xffd23f; const s = inked(GEO.star, mat(color), INKS); s.scale.setScalar(0.62); g.add(s); addFace(g, 0.12, -0.04, 0.5, 'wow');
+    color = 0xffd23f; const s = inked(GEO.star, toonMat(color), INKS); s.scale.setScalar(0.86); g.add(s); addFace(g, 0.36, 0.02, 0.62, 'glad', 0.25);
   } else {
-    color = pick(PAPER); const body = mat(color), tip = mat(pick(TIPS)), kind = Math.floor(rnd(0, 3));
-    if (kind === 0) { // a bird: a folded dart with two wings
-      g.add(paper(DART, body));
-      for (const sg of [-1, 1]) { const w = paper(WING, tip); w.position.set(-0.05, 0.05, sg * 0.1); w.rotation.x = sg * 0.55; g.add(w); }
-      addFace(g, 0.31, 0.02, 0.5); g.userData.flap = g.children.slice(1, 3);
-    } else if (kind === 1) { // a frog: a squashed diamond with pop-up eyes
-      const b = paper(OCTA, body); b.scale.set(1.2, 0.8, 0.9); g.add(b);
-      for (const sg of [-1, 1]) { const e = inked(GEO.sph, tip, INK_THIN); e.scale.setScalar(0.2); e.position.set(sg * 0.3, 0.42, 0.2); g.add(e); const k = new THREE.Mesh(GEO.disc, inkM); k.scale.setScalar(0.08); k.position.set(sg * 0.3, 0.44, 0.4); g.add(k); }
-      const m = new THREE.Mesh(GEO.smile, inkM); m.scale.setScalar(1.6); m.position.set(0, 0.05, 0.5); m.rotation.z = Math.PI; g.add(m);
-    } else { // a fox: a pyramid with two ears
-      const b = paper(TETRA, body); b.rotation.set(0.6, 0.8, 0); g.add(b);
-      for (const sg of [-1, 1]) { const e = paper(EAR, tip, INK_THIN); e.position.set(sg * 0.36, 0.55, 0); e.rotation.z = -sg * 0.35; g.add(e); }
-      addFace(g, 0.42, 0.0, 0.62);
+    color = pick(TIPS); const body = mat(color), white = mat(0xfff6e6), pale = mat(new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.45).getHex()), kind = Math.floor(rnd(0, 3)); g.scale.setScalar(1);
+    const eye = (x, y, z, s = 1) => { const k = new THREE.Mesh(GEO.disc, inkM); k.scale.set(0.075 * s, 0.10 * s, 1); k.position.set(x, y, z); g.add(k); const h = new THREE.Mesh(GEO.disc, whiteM); h.scale.setScalar(0.028 * s); h.position.set(x - 0.02 * s, y + 0.04 * s, z + 0.01); g.add(h); };
+    if (kind === 0) { // a crane with beating wings
+      const back = new THREE.Group(), front = new THREE.Group(); back.position.set(0, 0.06, -0.04); front.position.set(-0.04, 0.02, 0.2); back.add(paper(WING_G, pale)); front.add(paper(WING_G, white));
+      g.add(back, paper(CRANE_G, body), paper(BEAK_G, mat(0xffc531), INK_THIN), front); eye(0.74, 0.60, 0.06, 0.8); g.userData.flap = [back, front];
+    } else if (kind === 1) { // a frog, all elbows
+      g.add(paper(LEG_G, pale), paper(FROG_G, body));
+      for (const sg of [-1, 1]) { const e = inked(GEO.sph, white, INK_THIN); e.scale.setScalar(0.17); e.position.set(sg * 0.30, 0.42, 0.18); g.add(e); eye(sg * 0.28, 0.43, 0.37, 1.1); }
+      const m = new THREE.Mesh(GEO.smile, inkM); m.scale.set(1.9, 1.2, 1.4); m.position.set(0, 0.04, 0.38); m.rotation.z = Math.PI; g.add(m);
+    } else { // a fox: folded ears, white cheeks, a dab of nose
+      g.add(paper(FOX_G, body), paper(CHEEK_G, white, null), paper(INNER_G, pale, null)); for (const sg of [-1, 1]) eye(sg * 0.23, 0.02, 0.31, 1.15);
+      const n = new THREE.Mesh(GEO.sph, inkM); n.scale.set(0.085, 0.065, 0.05); n.position.set(0, -0.66, 0.33); g.add(n);
     }
   }
   g.userData.color = color; return g;
 }
 
+// The cut: one bowed stroke, white in the middle and the player's colour at the edges, that runs along the swing and thins away.
+const SLASH_FS = `uniform float uT; uniform vec3 uC; varying vec2 vU; void main(){ float x = vU.x, y = (vU.y - 0.5) * 0.62 + 0.10 * (x - 0.5) * (x - 0.5) * 4.0 - 0.05; float head = min(1.0, uT * 2.6), tail = max(0.0, uT * 1.7 - 0.7); if (x > head || x < tail) discard;
+  float u = (x - tail) / max(0.05, head - tail), w = 0.085 * pow(sin(3.14159 * clamp(pow(u, 1.5), 0.0, 1.0)), 0.8) * (1.0 - uT * 0.5), d = abs(y), f = fwidth(y); float o = 1.0 - smoothstep(w - f, w + f, d); if (o < 0.01) discard;
+  vec3 c = mix(vec3(0.0104, 0.0049, 0.0273), uC, 1.0 - smoothstep(w * 0.78 - f, w * 0.78 + f, d)); c = mix(c, vec3(1.0), 1.0 - smoothstep(w * 0.48 - f, w * 0.48 + f, d)); gl_FragColor = vec4(c, o);
+  #include <colorspace_fragment>
+}`;
 export class PaperChop {
   static id = 'chop'; static title = 'Paper Chop'; static blurb = 'Slice the paper critters with fast hands'; static icon = 'chop';
   static colors = ['#ff8a3d', '#c2264b']; static theme = 'sunset'; static music = 'chop'; static stars = [900, 2000, 3400]; static ar = true;
@@ -47,7 +66,7 @@ export class PaperChop {
   constructor(app) {
     this.app = app; this.items = []; this.time = 70; this.elapsed = 0; this.spawnT = 0.5; this.flockT = 13; this.queue = []; this.done = false; this.storm = false;
     this.chain = [0, 0, 0, 0]; this.chainT = [0, 0, 0, 0]; this.stun = [0, 0, 0, 0]; this.sliced = [0, 0, 0, 0];
-    this.slashes = Array.from({ length: 8 }, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.1), flat(0xffffff, { transparent: true, depthWrite: false })); const k = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 0.2), flat(0x140c2a, { transparent: true, depthWrite: false })); k.position.z = -0.01; m.add(k); m.visible = false; m.renderOrder = 7; k.renderOrder = 6; m.userData = { t: 1, ink: k }; app.root.add(m); return m; });
+this.slashes = Array.from({ length: 8 }, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.62, 1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, uniforms: { uT: { value: 0 }, uC: { value: new THREE.Color(0xffffff) } }, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: SLASH_FS })); m.visible = false; m.renderOrder = 7; m.userData = { t: 1 }; app.root.add(m); return m; });
     this.slashI = 0;
   }
   start() { this.app.hud.setTimer(this.time); }
@@ -60,7 +79,7 @@ export class PaperChop {
     const it = { mesh, type, x, y: y0, vx: clamp((cx - x) * 0.25, -1, 1) * k + rnd(-0.5, 0.5) * k, vy: Math.sqrt(2 * g * Math.max(1, apex - y0)), g, r: (type === 'star' ? 0.5 : type === 'cloud' ? 0.72 : 0.62) * k, rot: rnd(-0.4, 0.4), vr: rnd(-1.6, 1.6), age: 0, life: 0 };
     mesh.scale.setScalar(0.01); mesh.position.set(x, y0, 0.3); this.items.push(it); return it;
   }
-  slash(x, y, a, len) { const m = this.slashes[this.slashI]; this.slashI = (this.slashI + 1) % this.slashes.length; m.position.set(x, y, 0.9); m.rotation.z = a; m.scale.set(len, 1, 1); m.userData.t = 0; m.visible = true; }
+  slash(x, y, a, len, color = 0xffffff) { const m = this.slashes[this.slashI]; this.slashI = (this.slashI + 1) % this.slashes.length; m.position.set(x, y, 0.9); m.rotation.z = a; m.scale.set(len, 1, 1); m.userData.t = 0; m.material.uniforms.uC.value.set(color); m.visible = true; }
 
   update(dt, t, players) {
     const { app } = this, { fx, audio, hud } = app, k = app.ws;
@@ -68,7 +87,7 @@ export class PaperChop {
     if (this.time <= 0) { this.done = true; return; }
     if (!this.storm && this.time <= 13) { this.storm = true; hud.banner('Paper storm!', '#ffd23f', 1.6, 'Double points'); hud.setStatus('Storm! x2'); fx.speedLines(); audio.hype(true); audio.cheer(1); }
     for (let s = 0; s < 4; s++) { this.stun[s] -= dt; if (this.chain[s] > 0) { this.chainT[s] -= dt; if (this.chainT[s] <= 0) { this.chain[s] = 0; hud.setScore(s, app.scores[s], ''); } } }
-    for (const m of this.slashes) { if (!m.visible) continue; const u = m.userData; u.t += dt * 6; m.material.opacity = u.ink.material.opacity = 1 - u.t; m.scale.y = 1 + u.t; if (u.t >= 1) m.visible = false; }
+    for (const m of this.slashes) { if (!m.visible) continue; const u = m.userData; u.t += dt * 5; m.material.uniforms.uT.value = Math.min(1, u.t); if (u.t >= 1) m.visible = false; }
 
     // launching: a steady stream, and now and then a whole flock in a fan
     if (players.length) {
@@ -85,13 +104,13 @@ export class PaperChop {
       m.position.set(it.x, it.y, 0.3); m.rotation.z = it.type === 'cloud' ? Math.sin(t * 3 + it.x) * 0.15 : it.rot;
       if (it.life > 0) { it.life -= dt; m.scale.setScalar(it.r * Math.max(0.01, it.life / 0.6)); if (it.life <= 0) { m.removeFromParent(); this.items.splice(i, 1); } continue; } // a falling scrap
       m.scale.setScalar(it.r / 0.62 * Math.min(1, it.age * 5));
-      if (m.userData.flap) m.userData.flap.forEach((w, n) => { w.rotation.x = (n ? 1 : -1) * (0.55 + Math.sin(t * 12 + it.x) * 0.45); });
+      if (m.userData.flap) m.userData.flap.forEach((w, n) => { w.rotation.x = (n ? 1 : -1) * 0.25; w.scale.y = 0.35 + 0.75 * Math.sin(t * 11 + it.x - n * 0.25); w.rotation.z = -0.12; });
       if (it.y < Math.min(app.ground - 2 * k, -5.6) && it.vy < 0) { m.removeFromParent(); this.items.splice(i, 1); continue; }
       let by = null, hand = -1;
       for (const p of players) { if (this.stun[p.slot] > 0) continue; hand = swing(p, it.x, it.y, it.r, 3); if (hand >= 0) { by = p; break; } }
       if (!by) continue;
       const s = by.slot, v = by.rig.handVel[hand], a = Math.atan2(v.y, v.x), pos = { x: it.x, y: it.y, z: 0.6 }, col = m.userData.color;
-      this.slash(it.x, it.y, a, it.r * 4.2);
+      this.slash(it.x, it.y, a, it.r * 4.6, by.color);
       if (it.type === 'cloud') {
         this.stun[s] = 1.2; this.chain[s] = 0; audio.zap(); audio.bad(); fx.shake(0.5); fx.flash(0.12); fx.hitstop(0.07);
         fx.burst(pos, { count: 26, colors: [0xffd23f, 0x4a3a7a], speed: 9 }); fx.pow(pos, 0xffd23f, 1.4 * k); fx.word(pos, 'ZZZAP!', '#ffd23f', '#4a3a7a');
@@ -103,7 +122,7 @@ export class PaperChop {
         if (it.type === 'star') { audio.gold(); fx.word(pos, 'SHINE!', '#ffd23f', '#fff'); } else audio.pop(Math.min(10, c - 1));
         if (c === 4 || c === 8 || c === 12) { fx.word({ x: by.j.head.x, y: by.j.head.y + 1.4 * by.rig.S }, c + ' CHAIN!', '#fff', by.css); audio.ding(79 + c); }
         else if (it.type !== 'star' && Math.random() < 0.14) fx.word(pos, pick(WORDS), '#fff', hex(col)).classList.add('small');
-        fx.pow(pos, 0xffffff, it.r * 1.6); fx.confetti(pos, 12, [col, 0xffffff, col], 4); fx.burst(pos, { count: 10, colors: [col, 0xffffff], speed: 6, size: 0.2 }); fx.shake(0.06); app.avatars[s]?.focus(0.4);
+        fx.pow(pos, col, it.r * 1.4); fx.confetti(pos, 12, [col, 0xffffff, col], 4); fx.burst(pos, { count: 10, colors: [col, 0xffffff], speed: 6, size: 0.2 }); fx.shake(0.06); app.avatars[s]?.focus(0.4);
         // two scraps fly apart across the cut
         for (const sg of [-1, 1]) { const b = paper(BIT, mat(col)); app.root.add(b); this.items.push({ mesh: b, type: 'scrap', x: it.x, y: it.y, vx: -Math.sin(a) * sg * 3.2 * k + it.vx, vy: Math.cos(a) * sg * 3.2 * k + 2 * k, g: it.g, r: it.r * 1.1, rot: rnd(0, 6), vr: sg * 9, age: 1, life: 0.6 }); }
       }

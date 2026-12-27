@@ -4,12 +4,12 @@
 // Then it takes the picture, and everyone still frozen scores.
 import * as THREE from 'three';
 import { toonMat } from '../toon.js';
-import { rnd, clamp, lerp, GEO, INKS, INK_THIN, whiteM, inkM, blushM, flat, glowM, inked } from './kit.js';
+import { rbox, halo, Ring, lightBeam } from '../props.js';
+import { rnd, clamp, lerp, GEO, INKS, INK_THIN, whiteM, inkM, blushM, flat, inked } from './kit.js';
 import { demoPose } from './dance.js';
 
 const D = Math.PI / 180, GRACE = 0.45, CREAM = 0xfff1d6, HOVER = 2.2; // Snapper flies just under the clock
 const LAMP = { move: 0x6fd934, warn: 0xffc531, freeze: 0xff3d5a };
-const BEAM = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, -0.5, -1, 0, 0.5, -1, 0]), 3)); return g; })();
 // what the pretend players do when the music stops
 const STATUES = [
   { arms: [[150, 0], [150, 0]] }, { arms: [[92, 0], [18, 12]], lean: 0.1 }, { arms: [[50, -100], [50, -100]], crouch: 0.65 },
@@ -17,10 +17,10 @@ const STATUES = [
 ];
 
 // Snapper: a sleepy flying camera with one big lens for an eye.
-function makeSnapper() {
+export function makeSnapper() {
   const g = new THREE.Group(), cream = toonMat(CREAM, { rim: 0xffffff }), teal = toonMat(0x22c8d8), dark = toonMat(0x2a2350);
-  const body = inked(GEO.box, cream, INKS); body.scale.set(1.75, 1.15, 0.8); g.add(body);
-  const band = inked(GEO.box, teal, INK_THIN); band.scale.set(1.77, 0.26, 0.82); band.position.y = -0.34; g.add(band);
+  const body = inked(rbox(1.75, 1.15, 0.8, 0.2), cream, INKS); g.add(body);
+  const band = new THREE.Mesh(rbox(1.79, 0.26, 0.84, 0.1), teal); band.position.y = -0.34; g.add(band);
   const barrel = inked(GEO.cyl, dark, INKS); barrel.rotation.x = Math.PI / 2; barrel.scale.set(0.5, 0.3, 0.5); barrel.position.set(0, 0.08, 0.5); g.add(barrel);
   const glass = new THREE.Mesh(GEO.disc, flat(0x0d0d24)); glass.scale.setScalar(0.42); glass.position.set(0, 0.08, 0.66); g.add(glass);
   const iris = new THREE.Mesh(GEO.disc, flat(0x4fd8ff)); iris.scale.setScalar(0.27); iris.position.set(0, 0.08, 0.67); g.add(iris);
@@ -30,18 +30,18 @@ function makeSnapper() {
   const sleep = new THREE.Mesh(GEO.smile, inkM); sleep.scale.set(2.5, 1.0, 2.3); sleep.position.set(0, 0.1, 0.72); sleep.rotation.z = Math.PI; g.add(sleep);
   for (const sg of [-1, 1]) { const b = new THREE.Mesh(GEO.disc, blushM); b.scale.set(0.16, 0.1, 1); b.position.set(sg * 0.66, -0.08, 0.41); g.add(b); }
   // a viewfinder bump, and a lamp on a stalk that shows its mood
-  const bump = inked(GEO.box, dark, INK_THIN); bump.scale.set(0.5, 0.2, 0.5); bump.position.set(-0.45, 0.67, 0); g.add(bump);
+  const bump = inked(rbox(0.5, 0.24, 0.5, 0.08), dark, INK_THIN); bump.position.set(-0.45, 0.67, 0); g.add(bump);
   const stalk = inked(GEO.cyl, dark, INK_THIN); stalk.scale.set(0.045, 0.3, 0.045); stalk.position.set(0.52, 0.72, 0); g.add(stalk);
   const lamp = inked(GEO.sph, flat(LAMP.move), INK_THIN); lamp.scale.setScalar(0.17); lamp.position.set(0.52, 0.98, 0); g.add(lamp);
-  const halo = new THREE.Mesh(GEO.disc, glowM(LAMP.move, 0.45)); halo.scale.setScalar(0.45); halo.position.set(0.52, 0.98, 0.06); g.add(halo);
+  const glow = halo(LAMP.move, 0.9, 0.6); glow.position.set(0.52, 0.98, 0.06); g.add(glow);
   // two little rotors keep it in the air
   const rotors = [];
   for (const sg of [-1, 1]) {
-    const arm = inked(GEO.box, teal, INK_THIN); arm.scale.set(0.42, 0.12, 0.12); arm.position.set(sg * 1.05, 0.2, 0); g.add(arm);
+    const arm = inked(rbox(0.42, 0.14, 0.14, 0.05), teal, INK_THIN); arm.position.set(sg * 1.05, 0.2, 0); g.add(arm);
     const mast = inked(GEO.cyl, dark, INK_THIN); mast.scale.set(0.04, 0.3, 0.04); mast.position.set(sg * 1.22, 0.38, 0); g.add(mast);
-    const r = inked(GEO.box, cream, INK_THIN); r.scale.set(0.95, 0.035, 0.14); r.position.set(sg * 1.22, 0.55, 0); g.add(r); rotors.push(r);
+    const r = inked(rbox(0.95, 0.05, 0.16, 0.02), cream, INK_THIN); r.position.set(sg * 1.22, 0.55, 0); g.add(r); rotors.push(r);
   }
-  return { g, lid, sleep, pupil, iris, lamp, halo, rotors };
+  return { g, lid, sleep, pupil, iris, lamp, halo: glow, rotors };
 }
 
 export class FreezeFrame {
@@ -54,8 +54,8 @@ export class FreezeFrame {
     this.time = 72; this.done = false; this.phase = 'move'; this.T = 6.5; this.fT = 0; this.round = 0; this.clock = 0; this.finale = false;
     this.st = {}; this.rings = {}; this.sweep = 0; this.aim = 0; this.bx = 0; this.open = 0; this.lock = 0; this.lockX = 0; this.zT = 1; this.caughtN = 0;
     this.bot = makeSnapper(); app.root.add(this.bot.g); this.bot.g.scale.setScalar(0.85); this.bot.g.position.set(0, HOVER, -1.2);
-    this.beam = new THREE.Mesh(BEAM, glowM(0xfff3b0, 0)); this.beam.visible = false; app.root.add(this.beam);
-    this.pool = new THREE.Mesh(GEO.disc, glowM(0xfff3b0, 0)); this.pool.rotation.x = -Math.PI / 2; this.pool.visible = false; app.root.add(this.pool);
+    this.beam = lightBeam(0xfff3b0); this.beam.visible = false; app.root.add(this.beam);
+    this.pool = halo(0xfff3b0, 0, 1); this.pool.rotation.x = -Math.PI / 2; this.pool.visible = false; app.root.add(this.pool);
   }
   start() { this.app.hud.setTimer(this.time); this.app.hud.setStatus('Dance!'); this.app.hud.banner('Dance!', '#ffd23f', 0.9); }
   state(slot) { return this.st[slot] || (this.st[slot] = { bank: 0, wig: 0, out: false, streak: 0, best: 0 }); }
@@ -136,23 +136,23 @@ export class FreezeFrame {
     b.pupil.position.x = clamp((this.aim - this.bx) * 0.05, -0.13, 0.13); b.pupil.position.y = 0.08 - 0.1 * this.open;
     b.iris.material.color.set(this.lock ? 0xff5a78 : 0x4fd8ff);
     for (const r of b.rotors) r.rotation.y += dt * 32;
-    b.halo.scale.setScalar(0.45 * (1 + (fr ? 0.3 : 0.12) * Math.sin(t * (fr ? 12 : 4))));
+    b.halo.scale.setScalar(0.6 * (1 + (fr ? 0.3 : 0.12) * Math.sin(t * (fr ? 12 : 4))));
     if (!fr && this.phase === 'move') { this.zT -= dt; if (this.zT <= 0) { this.zT = 1.5; app.fx.popup({ x: this.bx + 1.2, y: by + 0.5, z: -1.2 }, 'z', '#bff4ff'); } }
 
     // the searchlight
-    const o = this.beam.material, want = fr ? 0.2 : 0; o.opacity = lerp(o.opacity, want, 1 - Math.exp(-dt * 10)); this.beam.visible = this.pool.visible = o.opacity > 0.01;
+    const o = this.beam.material, want = fr ? 0.5 : 0, op = o.uniforms.uO; op.value = lerp(op.value, want, 1 - Math.exp(-dt * 10)); this.beam.visible = this.pool.visible = op.value > 0.01;
     if (this.beam.visible) {
       const sx = this.bx, sy = by - 0.2, dx = this.aim - sx, dy = ground - sy, col = this.lock ? 0xff5a78 : 0xfff3b0;
-      this.beam.position.set(sx, sy, -1.25); this.beam.rotation.z = Math.atan2(dx, -dy); this.beam.scale.set(3.0 * k, Math.hypot(dx, dy), 1); o.color.set(col);
-      this.pool.position.set(this.aim, ground + 0.04, -0.6); this.pool.scale.set(1.9 * k, 0.8 * k, 1); this.pool.material.color.set(col); this.pool.material.opacity = o.opacity * 1.3;
+      this.beam.position.set(sx, sy, -1.25); this.beam.rotation.z = Math.atan2(dx, -dy); this.beam.scale.set(3.0 * k, Math.hypot(dx, dy), 1); o.uniforms.color.value.set(col);
+      this.pool.position.set(this.aim, ground + 0.04, -0.6); this.pool.scale.set(2.4 * k, 1.0 * k, 1); this.pool.material.color.set(col); this.pool.material.glow = op.value * 1.7;
     }
 
     // a ring at each player's feet: icy while they hold still, redder as they wobble
     for (const s in this.rings) if (!players.some(p => p.slot === +s)) { this.rings[s].removeFromParent(); delete this.rings[s]; }
     for (const p of players) {
       let r = this.rings[p.slot];
-      if (!r) { r = this.rings[p.slot] = new THREE.Mesh(GEO.ring, flat(0x8feaff, { transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })); r.rotation.x = -Math.PI / 2; app.root.add(r); }
-      const s = this.state(p.slot), m = r.material; m.opacity = lerp(m.opacity, fr ? 0.95 : 0, 1 - Math.exp(-dt * 10)); r.visible = m.opacity > 0.02;
+      if (!r) { r = this.rings[p.slot] = new Ring(0x8feaff, { w: 0.12, look: 1, fill: 0.16, on: 0 }); r.rotation.x = -Math.PI / 2; app.root.add(r); }
+      const s = this.state(p.slot), m = r; r.o = lerp(r.o ?? 0, fr ? 1 : 0, 1 - Math.exp(-dt * 10)); r.on = r.o;
       if (s.out) m.color.set(0xff3d5a); else m.color.set(0x8feaff).lerp(WARN, clamp(s.wig / 0.35, 0, 1));
       r.position.set(p.j.hipC.x, ground + 0.05, 0.1); r.scale.setScalar((s.out ? 0.75 : 1.05 + 0.05 * Math.sin(t * 5)) * p.rig.S);
     }

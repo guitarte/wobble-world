@@ -4,7 +4,8 @@
 // loses a heart.
 import * as THREE from 'three';
 import { toonMat } from '../toon.js';
-import { rnd, pick, clamp, hex, GEO, INKS, INK_THIN, inkM, whiteM, glowM, inked, addFace, hearts } from './kit.js';
+import { rnd, pick, clamp, hex, GEO, INKS, INK_THIN, whiteM, inked, addFace, hearts } from './kit.js';
+import { rbox, halo } from '../props.js';
 
 const COLS = [0xff5a78, 0xffc531, 0x22d3c5, 0x9d6bff, 0xff9248, 0x4fd8ff];
 const WORDS = ['POW!', 'BAM!', 'ZAP!', 'BOP!', 'WHAM!', 'KRAK!'];
@@ -14,15 +15,19 @@ const MATS = new Map(); const mat = (c) => { if (!MATS.has(c)) MATS.set(c, toonM
 const STEEL = toonMat(0x7d86b8, { rim: 0xffffff }), GOLD = toonMat(0xffd23f, { rim: 0xffffff });
 const shineM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 });
 
-function makeBrick(type, color) {
-  const g = new THREE.Group(), m = type === 'tough' ? STEEL : type === 'gold' ? GOLD : mat(color);
-  const body = inked(GEO.box, m, INKS); body.scale.set(BW - 0.12, BH - 0.12, 0.5); g.add(body);
-  const shine = new THREE.Mesh(GEO.box, shineM); shine.scale.set(BW - 0.5, 0.07, 0.02); shine.position.set(-0.08, BH / 2 - 0.17, 0.26); g.add(shine);
-  if (type === 'tough') for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const r = new THREE.Mesh(GEO.disc, inkM); r.scale.setScalar(0.045); r.position.set(sx * (BW / 2 - 0.2), sy * (BH / 2 - 0.17), 0.26); g.add(r); }
-  if (type === 'gold') { const s = new THREE.Mesh(GEO.star, whiteM); s.scale.set(0.17, 0.17, 0.05); s.position.z = 0.27; g.add(s); }
-  g.userData = { color: type === 'tough' ? 0x7d86b8 : type === 'gold' ? 0xffd23f : color, body };
+export function makeBrick(type, color) {
+  const g = new THREE.Group(), m = type === 'tough' ? STEEL : type === 'gold' ? GOLD : mat(color), w = BW - 0.12, h = BH - 0.12;
+  const body = inked(rbox(w, h, 0.5, 0.11), m, INKS); g.add(body);
+  // a raised panel, like a moulded toy brick, and a streak of light across the corner
+  const panel = new THREE.Mesh(rbox(w - 0.26, h - 0.2, 0.1, 0.045), m); panel.position.z = 0.24; g.add(panel);
+  const line = new THREE.Mesh(rbox(w - 0.21, h - 0.15, 0.04, 0.018), dark(m)); line.position.z = 0.238; g.add(line);
+  for (const [x, l] of [[-w / 2 + 0.30, 0.20], [-w / 2 + 0.52, 0.07]]) { const s = new THREE.Mesh(GEO.disc, shineM); s.scale.set(l / 2 + 0.02, 0.028, 1); s.position.set(x, h / 2 - 0.045, 0.262); g.add(s); }
+  if (type === 'tough') { for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const r = inked(GEO.sph, STEEL, INK_THIN); r.scale.set(0.05, 0.05, 0.03); r.position.set(sx * (w / 2 - 0.2), sy * (h / 2 - 0.16), 0.29); g.add(r); } }
+  if (type === 'gold') { const s = inked(GEO.star, whiteM, INK_THIN); s.scale.set(0.19, 0.19, 0.1); s.position.z = 0.32; g.add(s); }
+  g.userData = { color: type === 'tough' ? 0x7d86b8 : type === 'gold' ? 0xffd23f : color, body, panel };
   return g;
 }
+const DARK = new Map(), dark = (m) => { if (!DARK.has(m)) DARK.set(m, new THREE.MeshBasicMaterial({ color: m.uniforms.uShade.value.clone().multiplyScalar(0.8) })); return DARK.get(m); };
 
 export class PowBlocks {
   static id = 'pow'; static title = 'Pow Blocks'; static blurb = 'Bat the ball up to smash the bricks'; static icon = 'pow';
@@ -52,7 +57,7 @@ export class PowBlocks {
   serve(from) {
     const { app } = this, k = app.ws, p = app.players.length ? pick(app.players) : null;
     const mesh = new THREE.Group(), body = inked(GEO.sph, toonMat(0xffffff, { rim: 0x4fd8ff }), INKS); mesh.add(body); addFace(mesh, 0.96, 0, 1.1, 'wow');
-    const glow = new THREE.Mesh(GEO.disc, glowM(0xffffff, 0.22)); glow.scale.setScalar(1.9); glow.position.z = -0.3; mesh.add(glow); app.root.add(mesh);
+    const glow = halo(0x8fd8ff, 0.28, 2.1); glow.position.z = -0.3; mesh.add(glow); app.root.add(mesh);
     const x = from ? from.x : (p ? clamp(p.j.hipC.x + rnd(-1.5, 1.5), -app.half + 1, app.half - 1) : 0), a = rnd(-0.5, 0.5);
     const ball = { mesh, x, y: from ? from.y : 1.4, vx: Math.sin(a), vy: from ? 0.6 : -1, r: 0.27 * k, owner: null, combo: 0, cool: 0, boost: 0, spin: 0 };
     const n = Math.hypot(ball.vx, ball.vy); ball.vx /= n; ball.vy /= n; this.balls.push(ball); return ball;
@@ -62,7 +67,7 @@ export class PowBlocks {
   smash(b, ball, players) {
     const { app } = this, { fx, audio } = app, pos = { x: b.x, y: b.y, z: 0.4 }, col = b.mesh.userData.color;
     const s = ball.owner ?? players[0]?.slot; b.hp--;
-    if (b.hp > 0) { b.shake = 1; b.mesh.userData.body.material = mat(0xb7bfe6); audio.block(2); fx.burst(pos, { count: 8, color: 0xffffff, speed: 4, size: 0.18 }); if (s != null) app.addScore(s, 5, pos, { cls: 'small', cheer: 0 }); return; }
+    if (b.hp > 0) { b.shake = 1; b.mesh.userData.body.material = b.mesh.userData.panel.material = mat(0xb7bfe6); audio.block(2); fx.burst(pos, { count: 8, color: 0xffffff, speed: 4, size: 0.18 }); if (s != null) app.addScore(s, 5, pos, { cls: 'small', cheer: 0 }); return; }
     const c = ++ball.combo, pts = (b.type === 'gold' ? 100 : b.type === 'tough' ? 30 : 10) * Math.min(8, c) * (this.blitz ? 2 : 1); this.smashed++;
     if (s != null) app.addScore(s, pts, pos, { cls: c >= 3 || b.type === 'gold' ? 'big' : '', color: b.type === 'gold' ? '#ffd23f' : undefined, sub: c > 1 ? 'x' + Math.min(8, c) : '', cheer: 0.4 });
     if (b.type === 'gold') { audio.gold(); fx.word(pos, 'BONUS BALL!', '#ffd23f', '#fff'); this.serve({ x: b.x, y: b.y - 0.3 }).owner = ball.owner; } else audio.pop(Math.min(10, c - 1));

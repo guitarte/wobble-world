@@ -36,7 +36,7 @@ const mix = (p, q, k) => {
 export class Demo {
   constructor(app, id, accent, x = 6.3) {
     this.app = app; this.d = DEMOS[id]; this.t = 0;
-    this.coach = new Coach(app, accent); this.coach.x = x; this.coach.h = 3.4; this.coach.rise = 2.2;
+    this.coach = new Coach(app, accent); this.coach.x = x; this.coach.h = 3.4; this.coach.rise = 1.7; this.coach.wide = 0.56;
     this.coach.holder.position.z = -5;
   }
   update(dt, t) {

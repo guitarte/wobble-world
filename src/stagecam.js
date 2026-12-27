@@ -37,7 +37,8 @@ export class StageCam {
     // punch spring: quick out, a little overshoot on the way back
     this.zoomV += (-this.zoom * 190 - this.zoomV * 17) * k; this.zoom = clamp(this.zoom + this.zoomV * k, -0.25, 0.09);
     this.base += (this.baseTo - this.base) * Math.min(1, k * 1.2);
-    const d = this.dist * (1 - this.zoom - this.base - this.beat * o.beatPulse * 0.012);
+    this.nod = (this.nod || 0) + (o.beatPulse - (this.nod || 0)) * Math.min(1, k * 16); // eased in over a few frames: a nod, not a jolt
+    const d = this.dist * (1 - this.zoom - this.base - this.beat * this.nod * 0.012);
     const cp = Math.cos(this.pitch);
     this.camera.position.set(Math.sin(this.yaw) * cp * d, Math.sin(this.pitch) * d, Math.cos(this.yaw) * cp * d);
     this.camera.lookAt(0, 0, 0);

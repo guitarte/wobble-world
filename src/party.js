@@ -1,7 +1,7 @@
 // Party mode, the Wobble Cup: a run of games picked by a spinning reel, cup points for every
 // round (for your place and for the stars you earned), standings between rounds, and a
 // champion's podium at the end. One player plays it as a marathon against their own stars.
-import { ICONS } from './hud.js';
+import { ICONS, CARDS } from './hud.js';
 import { PLAYER_CSS, PLAYER_NAMES } from './tracking.js';
 
 const PLACE = [10, 6, 4, 2];        // cup points for 1st to 4th in a round
@@ -63,7 +63,7 @@ export class Party {
     el.innerHTML = `<div class="cup-card">
       <div class="cup-head"><span class="cup-trophy">${TROPHY}</span><h2>Wobble Cup</h2><em>${this.finalRound ? 'Final round: double points!' : `Round ${this.round + 1} of ${this.rounds}`}</em></div>
       ${rows.length ? `<div class="cup-rows">${rows.map((s, i) => `<div class="cup-row ${this.placeOf(s) === 0 ? 'lead' : ''}" style="--pc:${PLAYER_CSS[s]};animation-delay:${0.15 + i * 0.12}s"><b>${this.placeOf(s) + 1}</b><i></i><span>${PLAYER_NAMES[s]}</span>${last?.got[s] ? `<small>+${last.got[s].p}</small>` : ''}<strong>${this.pts[s]}</strong><u style="--w:${Math.max(0.04, this.pts[s] / Math.max(1, ...this.pts))}"></u></div>`).join('')}</div>` : `<p class="cup-note">${PLACE[0]} points for winning a round, ${STAR} for every star you earn</p>`}
-      <div class="cup-next"><em>Next up</em><div class="reel"><div class="reel-strip">${reel.map(x => `<div class="reel-item" style="--c1:${x.colors[0]};--c2:${x.colors[1]}">${ICONS[x.icon]}<h3>${x.title}</h3></div>`).join('')}</div></div></div>
+      <div class="cup-next"><em>Next up</em><div class="reel"><div class="reel-strip">${reel.map(x => `<div class="reel-item" style="--c1:${x.colors[0]};--c2:${x.colors[1]}">${CARDS[x.id] ? `<img src="${CARDS[x.id]}" alt="">` : ICONS[x.icon]}<h3>${x.title}</h3></div>`).join('')}</div></div></div>
     </div>`;
     el.classList.add('on');
     // the reel: fast, then slower, ticking on every game it passes, and a thump when it lands
@@ -87,7 +87,7 @@ export class Party {
     const best = rows.length === 1 ? this.saveSolo(this.pts[rows[0]]) : null;
     el.innerHTML = `<div class="cup-card final">
       <div class="cup-head"><span class="cup-trophy big">${TROPHY}</span><h2>${title}</h2></div>
-      <div class="podium">${order.map(i => { const s = top[i], pl = this.placeOf(s); return `<div class="step p${pl + 1}" style="--pc:${PLAYER_CSS[s]};animation-delay:${0.4 + (2 - i) * 0.35}s"><span>${PLAYER_NAMES[s]}</span><strong>${this.pts[s]}</strong><b>${['1st', '2nd', '3rd'][pl]}</b></div>`; }).join('')}</div>
+      <div class="podium">${order.map(i => { const s = top[i], pl = this.placeOf(s); return `<div class="step p${pl + 1}" style="--pc:${PLAYER_CSS[s]};animation-delay:${0.4 + (2 - i) * 0.35}s"><b>${['1st', '2nd', '3rd'][pl]}</b><span>${PLAYER_NAMES[s]}</span><strong>${this.pts[s]}</strong></div>`; }).join('')}</div>
       ${rows.length > 3 ? `<p class="cup-note">${rows.slice(3).map(s => `${PLAYER_NAMES[s]} ${this.pts[s]}`).join(' · ')}</p>` : ''}
       <p class="cup-note">${this.history.map(h => h.G.title).join(' · ')}${best ? ` · ${best}` : ''}</p>
     </div>`;

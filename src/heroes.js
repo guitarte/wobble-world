@@ -73,7 +73,7 @@ let studio = null;
 const LUT = Uint8Array.from({ length: 256 }, (_, i) => { const c = i / 255; return Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055)); });
 const shots = new Map();
 // A head-and-shoulders picture of a hero, as a data URL. Drawn once and remembered.
-export function portrait(renderer, hero, size = 224, full = false) {
+export function portrait(renderer, hero, size = 320, full = false) {
   const key = JSON.stringify([hero.main, hero.dark, hero.accent, hero.skin, hero.hair, hero.hairStyle, hero.emblem, hero.extra, hero.long, hero.flare, size, full]);
   if (shots.has(key)) return shots.get(key);
   if (!studio) {
@@ -88,8 +88,8 @@ export function portrait(renderer, hero, size = 224, full = false) {
   for (let i = 0; i < 24; i++) { rig.solve(1 / 30); a.pop = 1; a.popV = 0; a.blinkT = 2; a.update(rig, 1 / 30, i / 30); }
   a.shadow.visible = false;
   // head and shoulders, or the whole outfit
-  const half = full ? 2.5 : 1.32; cam.left = -half; cam.right = half; cam.top = half; cam.bottom = -half; cam.updateProjectionMatrix();
-  cam.position.set(rig.j.nose.x, full ? -3.7 + 2.42 : rig.j.nose.y - 0.12 * rig.S, 13); cam.updateMatrixWorld();
+  const half = full ? 2.5 : 1.14; cam.left = -half; cam.right = half; cam.top = half; cam.bottom = -half; cam.updateProjectionMatrix();
+  cam.position.set(rig.j.nose.x, full ? -3.7 + 2.42 : rig.j.nose.y + 0.02 * rig.S, 13); cam.updateMatrixWorld();
   const prev = renderer.getRenderTarget(), col = new THREE.Color(); renderer.getClearColor(col); const alpha = renderer.getClearAlpha();
   renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, cam);
   renderer.readRenderTargetPixels(rt, 0, 0, size, size, buf);

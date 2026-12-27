@@ -81,7 +81,8 @@ export class Rig {
   solve(dt) {
     const p = this.pts, j = this.j;
     for (const n of JOINTS) this.prev[n].copy(j[n]);
-    const set = (name, i) => j[name].set(p[i].x, p[i].y, 0);
+    const dx = this.squeeze ? (p[L.hipL].x + p[L.hipR].x) / 2 * -this.squeeze : 0; // dance games bring everybody in from the wings, clear of the move cards
+    const set = (name, i) => j[name].set(p[i].x + dx, p[i].y, 0);
     set('nose', L.nose); set('earL', L.earL); set('earR', L.earR);
     set('shL', L.shL); set('shR', L.shR); set('elL', L.elL); set('elR', L.elR);
     set('wrL', L.wrL); set('wrR', L.wrR); set('hipL', L.hipL); set('hipR', L.hipR);
@@ -159,6 +160,8 @@ export class Rig {
   get reachUp() { return THREE.MathUtils.clamp((3.3 - this.j.chest.y) / (1.05 * this.S), 1, 3.6); }
   cursorY(h) { const y = this.hands[h].y, sh = this.j.chest.y; return y <= sh ? y : Math.min(3.9, sh + (y - sh) * this.reachUp); }
   uncursorY(y) { const sh = this.j.chest.y; return y <= sh ? y : sh + (y - sh) / this.reachUp; }
+  // An arm that simply hangs down is not pointing at anything, whatever button its hand happens to be over.
+  resting(h) { const w = this.hands[h], sh = this.j[h ? 'shR' : 'shL']; return w.y < this.j.hipC.y + 0.2 * this.S && Math.abs(w.x - sh.x) < 0.52 * this.S; }
   cursorX(h) {
     const c = this.j.chest.x, d = (this.hands[h].x - c) / this.S, a = Math.abs(d), o = Math.max(0, a - REACH_KNEE);
     return THREE.MathUtils.clamp(c + Math.sign(d) * this.S * (REACH_SIDE * a + REACH_EXTRA * o * o), -7.5, 7.5);
@@ -178,7 +181,7 @@ export class Player {
     this.slot = slot; this.color = PLAYER_COLORS[slot]; this.css = PLAYER_CSS[slot]; this.name = PLAYER_NAMES[slot];
     this.rig = new Rig();
     this.filters = Array.from({ length: 33 }, () => [new OneEuro(), new OneEuro()]);
-    this.target = Array.from({ length: 33 }, () => ({ x: 0, y: 0, v: 0 }));
+    this.target = Array.from({ length: 33 }, () => ({ x: 0, y: 0, v: 0, vx: 0, vy: 0 }));
     this.lastSeen = 0; this.born = 0; this.first = true; this.cx = 0; this.cy = 0; this.box = null;
     // T: steady torso length, floor: where the feet rest, stand: hip height when standing (all as filmed)
     this.fit = { T: 0, floor: null, stand: null, dropT: 0, off: 0, s: 1, k: 0 };
@@ -300,10 +303,12 @@ export class Tracker {
       const p = this.players[i]; if (!p) continue;
       // someone hidden behind another player is waited for a little longer than someone who walked off
       if (now - p.lastSeen > (p.hidden ? 2.5 * this.patience : this.patience)) { this.players[i] = null; this.onLeave?.(p); continue; }
-      const k = p.first ? 1 : 1 - Math.exp(-dt * 28);
+      const k = p.first ? 1 : 1 - Math.exp(-dt * 26), ahead = Math.min(0.05, Math.max(0, (now - p.fedAt) / 1000));
       for (let n = 0; n < 33; n++) {
-        const c = p.rig.pts[n], t = p.target[n];
-        c.x += (t.x - c.x) * k; c.y += (t.y - c.y) * k; c.v = t.v;
+        // The camera sees 30 pictures a second (fewer on a slow machine) and the screen shows 60. Between pictures a
+        // limb carries on the way it was going, so it glides instead of lurching on every other frame.
+        const c = p.rig.pts[n], t = p.target[n], sp = Math.hypot(t.vx, t.vy), on = p.first ? 0 : ahead * Math.min(1, Math.max(0, (sp - 0.3) / 1.2));
+        c.x += (t.x + t.vx * on - c.x) * k; c.y += (t.y + t.vy * on - c.y) * k; c.v = t.v;
       }
       p.first = false;
       p.rig.solve(dt);
@@ -433,7 +438,7 @@ export class Tracker {
   }
 
   feed(p, d, now, dt) {
-    p.lastSeen = now; p.cx = d.cx; p.cy = d.cy; p.box = d.box; p.raw = d.raw;
+    const gap = Math.min(0.25, Math.max(0.012, (now - (p.fedAt ?? now - dt * 1000)) / 1000)); p.lastSeen = p.fedAt = now; p.cx = d.cx; p.cy = d.cy; p.box = d.box; p.raw = d.raw;
     let s = 1, ox = 0, oy = 0;
     if (this.fit) {
       const f = p.fit, young = now - p.born < 1200;
@@ -461,8 +466,8 @@ export class Tracker {
     }
     for (let n = 0; n < 33; n++) {
       const q = d.pts[n], t = p.target[n];
-      t.x = p.filters[n][0].filter(q.x * s + ox, dt);
-      t.y = p.filters[n][1].filter(q.y * s + oy, dt);
+      const x = p.filters[n][0].filter(q.x * s + ox, dt), y = p.filters[n][1].filter(q.y * s + oy, dt), i = p.first ? 0 : 0.7 / gap;
+      t.vx += (x - t.x) * i - t.vx * 0.7; t.vy += (y - t.y) * i - t.vy * 0.7; if (p.first) t.vx = t.vy = 0; t.x = x; t.y = y;
       t.v = q.v;
     }
   }

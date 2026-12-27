@@ -4,32 +4,40 @@
 // in between.
 import * as THREE from 'three';
 import { toonMat } from '../toon.js';
-import { rnd, pick, clamp, GEO, INKS, INK_THIN, inkM, whiteM, flat, glowM, inked, near } from './kit.js';
+import { LOOK } from '../look.js';
+import { rbox, halo, starG } from '../props.js';
+import { rnd, pick, clamp, GEO, INKS, INK_THIN, whiteM, flat, inked, near } from './kit.js';
 
 const LOW = 0x23e6ff, HIGH = 0xff3fa4, HIGH_Y = 3.05, TOP = 4.12;
 const ARROW = (() => { const s = new THREE.Shape(); s.moveTo(0, 0.5); s.lineTo(0.5, -0.1); s.lineTo(0.2, -0.1); s.lineTo(0.2, -0.5); s.lineTo(-0.2, -0.5); s.lineTo(-0.2, -0.1); s.lineTo(-0.5, -0.1); s.closePath(); return new THREE.ShapeGeometry(s); })();
-const BODY = toonMat(0x39407a, { rim: 0xffffff, rimAmt: 0.6 }), WHEEL = toonMat(0x1d2148);
-
-function makeBeam(type) {
-  const g = new THREE.Group(), c = type === 'low' ? LOW : HIGH, dir = type === 'low' ? 1 : -1;
-  // the robot: a pod with one big eye, wheels on the floor or a rotor on the ceiling
-  const pod = inked(GEO.sph, BODY, INKS); pod.scale.set(0.52, 0.25, 0.4); pod.position.y = dir * 0.2; g.add(pod);
-  const eye = new THREE.Mesh(GEO.disc, whiteM); eye.scale.setScalar(0.17); eye.position.set(0, dir * 0.22, 0.37); g.add(eye);
-  const pupil = new THREE.Mesh(GEO.disc, flat(c)); pupil.scale.setScalar(0.1); pupil.position.set(0, dir * 0.22, 0.38); g.add(pupil);
+const BODY = toonMat(0x4a52a0, { rim: 0xffffff, rimAmt: 0.6 }), WHEEL = toonMat(0x1d2148);
+// the beam: a white-hot wire in a sheath of light that crackles
+const beamMat = (c) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uC: { value: new THREE.Color(c) }, uTime: LOOK.uTime, uL: { value: 1 } }, vertexShader: `varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform vec3 uC; uniform float uTime, uL; varying vec2 vU; float h(float n){ return fract(sin(n * 91.7) * 4371.3); } float nz(float y){ float i = floor(y), f = fract(y); return mix(h(i), h(i + 1.0), f * f * (3.0 - 2.0 * f)) - 0.5; }
+    void main(){ float x = (vU.x - 0.5) * 1.5, y = vU.y * uL, t = floor(uTime * 18.0); float d = abs(x), z1 = abs(x - nz(y * 5.0 + t * 7.3) * 0.34 * smoothstep(0.0, 0.3, y)), z2 = abs(x - nz(y * 8.0 - t * 5.1 + 40.0) * 0.44 * smoothstep(0.0, 0.3, y)); float px = fwidth(x);
+      float core = smoothstep(0.055 + px, 0.055, d), sheath = smoothstep(0.125 + px, 0.125, d), arc = max(smoothstep(0.016 + px, 0.016, z1), smoothstep(0.011 + px, 0.011, z2)); float g = exp(-d * d * 15.0) * 0.62 * smoothstep(0.75, 0.45, d);
+      vec3 c = mix(uC, vec3(1.0), max(core, arc * 0.85)); float a = max(max(core, arc), max(sheath, g)); gl_FragColor = vec4(c, a);
+      #include <colorspace_fragment>
+    }` });
+export function makeBeam(type) {
+  const g = new THREE.Group(), c = type === 'low' ? LOW : HIGH, dir = type === 'low' ? 1 : -1, tint = toonMat(c);
+  // the robot: a pod with one big eye, treads on the floor or a trolley on the ceiling rail
+  const skirt = inked(rbox(1.16, 0.2, 0.7, 0.09), WHEEL, INKS); skirt.position.y = dir * 0.09; g.add(skirt);
+  const pod = inked(rbox(0.96, 0.36, 0.62, 0.16), BODY, INKS); pod.position.y = dir * 0.31; g.add(pod);
+  const trim = new THREE.Mesh(rbox(0.98, 0.07, 0.64, 0.03), tint); trim.position.y = dir * 0.19; g.add(trim);
+  const visor = inked(rbox(0.56, 0.24, 0.1, 0.1), WHEEL, INK_THIN); visor.position.set(0, dir * 0.32, 0.31); g.add(visor);
+  const eye = new THREE.Mesh(GEO.disc, flat(c)); eye.scale.set(0.09, 0.095, 1); eye.position.set(0, dir * 0.32, 0.375); g.add(eye);
+  const pupil = new THREE.Mesh(GEO.disc, whiteM); pupil.scale.setScalar(0.035); pupil.position.set(-0.03, dir * 0.32 + 0.035, 0.38); g.add(pupil);
   const spin = [];
-  for (const sg of [-1, 1]) { const w = inked(GEO.cyl, WHEEL, INK_THIN); w.scale.set(0.15, 0.1, 0.15); w.rotation.x = Math.PI / 2; w.position.set(sg * 0.3, dir * 0.06, 0.2); g.add(w); spin.push(w); }
-  const horn = inked(GEO.cone, toonMat(c), INK_THIN); horn.scale.set(0.12, 0.16, 0.12); horn.position.y = dir * 0.38; if (dir < 0) horn.rotation.z = Math.PI; g.add(horn);
-  // the beam itself: a white-hot core in a coloured glow
+  for (const sg of [-1, 0, 1]) { const w = inked(GEO.cyl, toonMat(0x8f97d8), INK_THIN); w.scale.set(0.085, 0.06, 0.085); w.rotation.x = Math.PI / 2; w.position.set(sg * 0.36, dir * 0.09, 0.36); g.add(w); spin.push(w); }
+  const horn = inked(rbox(0.34, 0.16, 0.34, 0.06), tint, INK_THIN); horn.position.y = dir * 0.54; g.add(horn);
   const beam = new THREE.Group(); beam.position.y = dir * 0.5; g.add(beam);
-  const core = new THREE.Mesh(GEO.box, whiteM); core.scale.set(0.07, 1, 0.07); core.position.y = dir * 0.5; beam.add(core);
-  const glow = new THREE.Mesh(GEO.box, glowM(c, 0.75)); glow.scale.set(0.42, 1, 0.02); glow.position.y = dir * 0.5; beam.add(glow);
-  const halo = new THREE.Mesh(GEO.box, glowM(c, 0.28)); halo.scale.set(1.2, 1.25, 0.02); halo.position.y = dir * 0.5; beam.add(halo);
-  const tip = new THREE.Mesh(GEO.sph, flat(0xffffff)); tip.scale.setScalar(0.13); g.add(tip);
-  const pool = new THREE.Mesh(GEO.disc, glowM(c, 0.35)); pool.scale.set(1.5, 0.5, 1); pool.position.set(0, dir * 0.05, 0.05); g.add(pool);
+  const bm = beamMat(c), core = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1), bm); core.position.set(0, dir * 0.5, 0.06); core.scale.y = dir; beam.add(core);
+  const tip = halo(0xffffff, 1, 0.42), pool = halo(c, 0.9, 0.95); g.add(tip); pool.position.set(0, 0, -0.02); tip.add(pool); pool.scale.setScalar(2.6);
   // arrows that say what to do: up for jump, down for duck
   const arrows = [];
   for (let i = 0; i < 2; i++) { const a = new THREE.Mesh(ARROW, flat(c, { transparent: true })); a.scale.setScalar(0.56); a.rotation.z = dir > 0 ? 0 : Math.PI; g.add(a); arrows.push(a); const k = new THREE.Mesh(ARROW, flat(0x140c2a, { transparent: true })); k.scale.setScalar(1.3); k.position.z = -0.02; a.add(k); }
-  g.userData = { beam, tip, arrows, spin, c, dir };
+  g.userData = { beam, tip, arrows, spin, c, dir, bm };
   return g;
 }
 
@@ -41,7 +49,7 @@ export class LaserLeap {
   constructor(app) {
     this.app = app; this.beams = []; this.orbs = []; this.time = 70; this.elapsed = 0; this.nextT = 1.2; this.orbT = 2; this.done = false; this.storm = false; this.flip = 0;
     this.streak = [0, 0, 0, 0]; this.cleared = [0, 0, 0, 0];
-    this.rails = [LOW, HIGH].map((c, i) => { const r = new THREE.Mesh(GEO.box, flat(c)); r.scale.set(19, 0.05, 0.05); r.position.set(0, i ? TOP + 0.3 : -3.7, 0.3); app.root.add(r); return r; });
+    this.rails = [LOW, HIGH].map((c, i) => { const r = inked(rbox(24, 0.13, 0.26, 0.05), WHEEL, INK_THIN), glow = new THREE.Mesh(rbox(24, 0.045, 0.02, 0.008), flat(c)); glow.position.set(0, 0, 0.14); r.add(glow); r.position.set(0, i ? TOP + 0.3 : -3.72, 0.05); app.root.add(r); return r; });
   }
   start() { this.app.hud.setTimer(this.time); }
 
@@ -76,7 +84,7 @@ export class LaserLeap {
       b.x += b.dir * b.speed * dt;
       if (Math.abs(b.x) > 11) { m.removeFromParent(); this.beams.splice(i, 1); continue; }
       const y0 = low ? ground : TOP, len = low ? 0.34 : TOP - 0.5 - (ground + HIGH_Y), flick = 1 + Math.sin(t * 40 + i) * 0.15;
-      m.position.set(b.x, y0, 0.3); ud.beam.scale.set(flick, len, 1); ud.tip.position.y = ud.dir * (0.5 + len); ud.tip.scale.setScalar(0.11 + 0.05 * Math.sin(t * 30));
+      m.position.set(b.x, y0, 0.3); ud.beam.scale.set(flick, len, 1); ud.tip.position.y = ud.dir * (0.5 + len); ud.bm.uniforms.uL.value = len; ud.tip.scale.setScalar(0.42 + 0.07 * Math.sin(t * 30));
       for (const w of ud.spin) w.rotation.y = -b.dir * t * 9;
       ud.arrows.forEach((a, k) => { const u = (t * 1.6 + k * 0.5) % 1; a.position.set(-b.dir * 0.55, low ? 1.15 + u * 0.7 : -(TOP - ground - HIGH_Y) - 0.3 - u * 0.7, 0.1); a.material.opacity = a.children[0].material.opacity = Math.sin(u * Math.PI); });
       if (Math.random() < dt * 24) fx.spawn(b.x, y0 + ud.dir * (0.5 + len), 0.4, rnd(-1.5, 1.5), rnd(-1, 2), 0, ud.c, 0.12, 0.35, 3, 1);

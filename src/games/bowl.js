@@ -1,32 +1,44 @@
-// Wobble Bowl: everyone bowls at once, each on a toy lane that ramps up behind
-// them. Let a hand hang down to pick up the ball, then swing it up to send
+// Wobble Bowl: everyone bowls at once, each on their own alley that climbs
+// away behind them to a little pin house. Let a hand hang down to pick up the ball, then swing it up to send
 // the ball rolling. Bumpers keep it on the lane, and you get two balls a rack.
 import * as THREE from 'three';
 import { toonMat } from '../toon.js';
 import { rnd, clamp, lerp, GEO, INKS, INK_THIN, whiteM, inkM, flat, inked } from './kit.js';
 
 const SMALL = 0.6;                              // the bowlers stand small so the lanes can be seen
-const TILT = 0.58, LEN = 8.6, HW = 1.45, Y0 = -1.55, Z0 = -0.7;
-const RB = 0.34, RP = 0.25, HEAD = LEN - 2.55, GAP = 0.72, HIT = RB + RP * 0.72, TOUCH = RP * 1.36;   // ball and pin sizes, and where the front pin stands
+const TILT = 0.40, LEN = 9.8, HW = 1.45, Y0 = 0.22, Z0 = -0.9;   // the slope, length and half width of a lane, and where it starts
+const RB = 0.34, RP = 0.25, HEAD = LEN - 2.35, GAP = 0.72, HIT = RB + RP * 0.72, TOUCH = RP * 1.36;   // ball and pin sizes, and where the front pin stands
 const ST = Math.sin(TILT), CT = Math.cos(TILT), V = new THREE.Vector3(), V2 = new THREE.Vector3(), AX = new THREE.Vector3();
 const PIN = new THREE.LatheGeometry([[0.001, 0], [0.17, 0], [0.25, 0.22], [0.26, 0.42], [0.2, 0.66], [0.135, 0.84], [0.13, 0.94], [0.175, 1.06], [0.17, 1.16], [0.1, 1.24], [0.001, 1.25]].map(([r, y]) => new THREE.Vector2(r, y)), 16);
 const CHEV = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-0.3, 0, 0.12, 0.3, 0, 0.12, 0, 0, -0.26]), 3)); return g; })();
-const WHITE = toonMat(0xfffaf0, { rim: 0xffffff }), GOLD = toonMat(0xffd23f, { rim: 0xfff6c8, rimAmt: 0.8 }), RED = toonMat(0xff4d6d), LEG = toonMat(0x6a5acd), SLAB = toonMat(0xd9a05b);
+const WHITE = toonMat(0xfffaf0, { rim: 0xffffff }), GOLD = toonMat(0xffd23f, { rim: 0xfff6c8, rimAmt: 0.8 }), RED = toonMat(0xff4d6d), SIDE_M = toonMat(0x4b3a9e, { rim: 0x8f7cf0, rimAmt: 0.5 }), DARK = toonMat(0x2a1a55), BULB = new THREE.MeshBasicMaterial({ color: 0xfff1b8 });
 let WOOD = null;
 function wood() {
-  if (WOOD) return WOOD; const c = document.createElement('canvas'); c.width = 256; c.height = 1024; const g = c.getContext('2d');
-  g.fillStyle = '#ffe2a8'; g.fillRect(0, 0, 256, 1024);
-  for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,0.16)' : 'rgba(214,150,70,0.14)'; g.fillRect(i * 32, 0, 32, 1024); g.fillStyle = 'rgba(120,70,30,0.25)'; g.fillRect(i * 32, 0, 2, 1024); }
-  g.fillStyle = '#ffc97a'; g.fillRect(0, 0, 256, 300);                       // the pin deck, at the far end
-  g.fillStyle = '#140c2a'; g.fillRect(0, 296, 256, 6); g.fillRect(0, 940, 256, 8);
-  g.fillStyle = '#ff5a78'; for (let i = 0; i < 5; i++) { const x = 44 + i * 42, y = 700 - Math.abs(i - 2) * -40; g.beginPath(); g.moveTo(x, y - 34); g.lineTo(x + 13, y + 14); g.lineTo(x - 13, y + 14); g.fill(); }
-  g.fillStyle = '#140c2a'; for (let i = 0; i < 7; i++) { g.beginPath(); g.arc(32 + i * 32, 880, 5, 0, 7); g.fill(); }
-  WOOD = new THREE.CanvasTexture(c); WOOD.colorSpace = THREE.SRGBColorSpace; WOOD.anisotropy = 4; return WOOD;
+  if (WOOD) return WOOD; const W = 512, H = 2048, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  let sd = 7; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647, tones = ['#f7cf8d', '#fbd99c', '#f3c57f', '#ffe0a8', '#f6cb86'];
+  for (let i = 0; i < 12; i++) { // narrow boards, laid end to end so the joints never line up
+    const x = i * W / 12; let y = -rn() * 400;
+    while (y < H) { const h = 380 + rn() * 260; g.fillStyle = tones[Math.floor(rn() * 5)]; g.fillRect(x, y, W / 12 + 1, h); for (let k = 0; k < 5; k++) { g.fillStyle = `rgba(190,120,50,${0.05 + rn() * 0.07})`; g.fillRect(x + rn() * 38, y + rn() * h * 0.5, 1.5 + rn() * 2, h * (0.3 + rn() * 0.5)); } g.fillStyle = 'rgba(120,66,24,.5)'; g.fillRect(x, y, W / 12, 2.5); y += h; }
+    g.fillStyle = 'rgba(120,66,24,.34)'; g.fillRect(x, 0, 2.5, H);
+  }
+  g.fillStyle = 'rgba(255,150,60,.34)'; g.fillRect(0, 0, W, 590);           // the pin deck, at the far end
+  g.fillStyle = '#2a1a4a'; g.fillRect(0, 586, W, 9); g.fillRect(0, 1905, W, 12);
+  g.fillStyle = '#ff4d78'; for (let i = 0; i < 5; i++) { const x = 88 + i * 84, y = 1420 + Math.abs(i - 2) * 64; g.beginPath(); g.moveTo(x, y - 74); g.lineTo(x + 24, y + 26); g.lineTo(x, y + 6); g.lineTo(x - 24, y + 26); g.fill(); }
+  g.fillStyle = '#2a1a4a'; for (let i = 0; i < 7; i++) { g.beginPath(); g.ellipse(64 + i * 64, 1790, 8, 13, 0, 0, 7); g.fill(); }
+  const sh = g.createLinearGradient(0, 0, W, 0); sh.addColorStop(0, 'rgba(110,50,60,.42)'); sh.addColorStop(0.10, 'rgba(110,50,60,0)'); sh.addColorStop(0.90, 'rgba(110,50,60,0)'); sh.addColorStop(1, 'rgba(110,50,60,.42)'); g.fillStyle = sh; g.fillRect(0, 0, W, H); // the bumpers shade the edges
+  const hs = g.createLinearGradient(0, 0, 0, 640); hs.addColorStop(0, 'rgba(70,24,80,.62)'); hs.addColorStop(0.45, 'rgba(70,24,80,.28)'); hs.addColorStop(1, 'rgba(70,24,80,0)'); g.fillStyle = hs; g.fillRect(0, 0, W, 640);                                     // and the house shades the deck
+  g.globalCompositeOperation = 'lighter'; const gl = g.createLinearGradient(0, 640, 0, 1900); gl.addColorStop(0, 'rgba(255,240,210,0)'); gl.addColorStop(0.4, 'rgba(255,240,210,.26)'); gl.addColorStop(1, 'rgba(255,240,210,0)'); g.fillStyle = gl; g.beginPath(); g.moveTo(150, 640); g.lineTo(250, 640); g.lineTo(230, 1900); g.lineTo(90, 1900); g.fill(); g.beginPath(); g.moveTo(275, 640); g.lineTo(300, 640); g.lineTo(290, 1900); g.lineTo(255, 1900); g.fill();
+  WOOD = new THREE.CanvasTexture(c); WOOD.colorSpace = THREE.SRGBColorSpace; WOOD.anisotropy = 8; return WOOD;
 }
+// the solid ramp under a lane, from the floor up, seen from the side and pulled out to the lane's width
+const RAMP = (() => {
+  const w = HW + 0.2, d = LEN * CT, h = LEN * ST, sh = new THREE.Shape([[0, 0], [0, Y0 - 0.02], [d, Y0 + h - 0.02], [d, 0]].map(([a, b]) => new THREE.Vector2(a, b)));
+  const g = new THREE.ExtrudeGeometry(sh, { depth: w * 2, bevelEnabled: false }); g.translate(0, 0, -w); g.rotateY(Math.PI / 2); return g;
+})();
 // a point on a lane (x across, s along, up off the surface) in stage space
-const world = (L, x, s, up, out = V) => out.set(L.x + x, Y0 + up * CT + s * ST, Z0 + up * ST - s * CT);
+const world = (L, x, s, up, out = V) => out.set(L.x + L.k * x, L.fl + L.k * (Y0 + up * CT + s * ST), Z0 + L.k * (up * ST - s * CT));
 
-function makePin() {
+export function makePin() {
   const g = new THREE.Group(), body = inked(PIN, WHITE, INK_THIN); g.add(body);
   const band = new THREE.Mesh(GEO.cyl, RED); band.scale.set(0.147, 0.085, 0.147); band.position.y = 0.89; g.add(band);
   for (const sg of [-1, 1]) { const e = new THREE.Mesh(GEO.disc, inkM); e.scale.set(0.034, 0.044, 1); e.position.set(sg * 0.09, 0.5, 0.262); g.add(e); }
@@ -35,7 +47,7 @@ function makePin() {
 }
 
 export class WobbleBowl {
-  static id = 'bowl'; static title = 'Wobble Bowl'; static blurb = 'Swing your arm and knock the pins flying'; static icon = 'bowl';
+  static id = 'bowl'; static cool = true; static title = 'Wobble Bowl'; static blurb = 'Swing your arm and knock the pins flying'; static icon = 'bowl';
   static colors = ['#ff9248', '#c2386b']; static theme = 'toybox'; static music = 'bowl'; static stars = [450, 900, 1400];
   static howto = ['Let one hand hang down to pick up your ball', 'Swing it up fast to bowl', 'Swing a little sideways to steer', 'Knock all six down for a strike!'];
 
@@ -45,26 +57,25 @@ export class WobbleBowl {
 
   lane(p) {
     let L = this.lanes[p.slot]; if (L) return L;
-    const g = new THREE.Group(); g.rotation.x = TILT; this.app.root.add(g);
+    const G = new THREE.Group(), g = new THREE.Group(); g.position.y = Y0; g.rotation.x = TILT; G.add(g); this.app.root.add(G);
+    const mat = toonMat(p.color, { rim: 0xffffff, rimAmt: 0.5 }), box = (m, ink, sx, sy, sz, x, y, z, to = g) => { const b = inked(GEO.box, m, ink); b.scale.set(sx, sy, sz); b.position.set(x, y, z); to.add(b); return b; };
+    const ramp = inked(RAMP, SIDE_M, INKS); G.add(ramp);
     const top = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, LEN), new THREE.MeshBasicMaterial({ map: wood() })); top.rotation.x = -Math.PI / 2; top.position.set(0, 0, -LEN / 2); g.add(top);
-    const slab = inked(GEO.box, SLAB, INKS); slab.scale.set(HW * 2 + 0.4, 0.26, LEN + 0.3); slab.position.set(0, -0.14, -LEN / 2); g.add(slab);
-    const mat = toonMat(p.color, { rim: 0xffffff, rimAmt: 0.5 });
-    for (const sg of [-1, 1]) { const b = inked(GEO.box, mat, INK_THIN); b.scale.set(0.2, 0.3, LEN + 0.1); b.position.set(sg * (HW + 0.1), 0.13, -LEN / 2); g.add(b); }
-    const back = inked(GEO.box, mat, INKS); back.scale.set(HW * 2 + 0.4, 1.0, 0.2); back.position.set(0, 0.48, -LEN - 0.1); g.add(back);
-    const star = new THREE.Mesh(GEO.star, whiteM); star.scale.set(0.3, 0.3, 0.05); star.position.set(0, 0.5, -LEN + 0.02); g.add(star);
-    // stilts, so the ramp stands on the floor like a toy
-    for (const [sx, s] of [[-1, LEN - 0.5], [1, LEN - 0.5], [-1, LEN * 0.45], [1, LEN * 0.45]]) {
-      const leg = new THREE.Group(); leg.position.set(sx * (HW - 0.1), -0.25, -s); leg.rotation.x = -TILT; g.add(leg);
-      const len = Y0 + s * ST - this.app.env.floorY, post = inked(GEO.cyl, LEG, INK_THIN); post.scale.set(0.09, len, 0.09); post.position.y = -len / 2; leg.add(post);
-    }
+    for (const sg of [-1, 1]) box(mat, INK_THIN, 0.2, 0.3, LEN + 0.1, sg * (HW + 0.1), 0.13, -LEN / 2);
+    // the pin house: a back wall, two posts, and a sign the fresh pins drop out of
+    box(DARK, INKS, HW * 2 + 0.4, 2.3, 0.2, 0, 1.0, -LEN - 0.1);
+    for (const sg of [-1, 1]) box(mat, INK_THIN, 0.22, 2.3, 2.9, sg * (HW + 0.1), 1.0, -LEN + 1.4);
+    box(mat, INKS, HW * 2 + 0.7, 0.95, 3.1, 0, 2.35, -LEN + 1.45); box(WHITE, INK_THIN, HW * 2 + 0.8, 0.12, 3.2, 0, 1.86, -LEN + 1.45);
+    const star = inked(GEO.star, whiteM, INK_THIN); star.scale.set(0.36, 0.36, 0.1); star.position.set(0, 2.36, -LEN + 3.08); g.add(star);
+    const bulbs = [-3, -2, 2, 3].map(i => { const m = new THREE.Mesh(GEO.sph, BULB.clone()); m.scale.setScalar(0.1); m.position.set(i * 0.46, 2.36, -LEN + 3.02); g.add(m); return m; });
     const guide = [0, 1, 2].map(i => { const m = new THREE.Mesh(CHEV, flat(p.color, { transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); m.position.set(0, 0.03, -0.55 - i * 0.6); g.add(m); return m; });
     const shadow = new THREE.Mesh(GEO.disc, flat(0x140c2a, { transparent: true, opacity: 0.28, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.scale.setScalar(RB * 0.95); shadow.visible = false; g.add(shadow);
     // the ball: the player's colour, with a white band so you can see it roll
     const ball = new THREE.Group(), skin = inked(GEO.sph, mat, INKS); skin.scale.setScalar(RB); ball.add(skin);
     const band = new THREE.Mesh(GEO.torus, whiteM); band.scale.setScalar(RB * 0.93); band.rotation.y = Math.PI / 2; ball.add(band);
     this.app.root.add(ball);
-    L = this.lanes[p.slot] = { slot: p.slot, g, guide, shadow, ball, x: p.j.hipC.x, pins: [], old: [], state: 'ready', T: 0, n: 1, b: null, hits: 0, streak: 0, strikes: 0, spares: 0, aim: 0,
-      arm: [{ t: 0, on: false, peak: 0, rx: 0, ry: 0 }, { t: 0, on: false, peak: 0, rx: 0, ry: 0 }], held: -1, bp: new THREE.Vector3(p.j.hipC.x, Y0, 0), botAim: 0 };
+    L = this.lanes[p.slot] = { slot: p.slot, G, g, bulbs, k: 1.2, fl: this.app.env.floorY, glow: 0, guide, shadow, ball, x: p.j.hipC.x, pins: [], old: [], state: 'ready', T: 0, n: 1, b: null, hits: 0, streak: 0, strikes: 0, spares: 0, aim: 0,
+      arm: [{ t: 0, on: false, peak: 0, rx: 0, ry: 0 }, { t: 0, on: false, peak: 0, rx: 0, ry: 0 }], held: -1, bp: new THREE.Vector3(p.j.hipC.x, -2.5, 0), botAim: 0 };
     this.rack(L); return L;
   }
   // six fresh pins drop in, front one first
@@ -77,9 +88,9 @@ export class WobbleBowl {
   }
   // share the stage out between whoever is playing, left to right in the order they stand
   layout(dt, players) {
-    for (const s in this.lanes) if (!players.some(p => p.slot === +s)) { const L = this.lanes[s]; L.g.removeFromParent(); L.ball.removeFromParent(); delete this.lanes[s]; }
-    const sorted = [...players].sort((a, b) => a.j.hipC.x - b.j.hipC.x), n = sorted.length, W = Math.min(4.4, 15.2 / Math.max(1, n));
-    sorted.forEach((p, i) => { const L = this.lane(p); L.x += ((i - (n - 1) / 2) * W - L.x) * Math.min(1, dt * 4); L.g.position.set(L.x, Y0, Z0); const a = this.app.avatars[p.slot]; if (a) a.size = SMALL; });
+    for (const s in this.lanes) if (!players.some(p => p.slot === +s)) { const L = this.lanes[s]; L.G.removeFromParent(); L.ball.removeFromParent(); delete this.lanes[s]; }
+    const sorted = [...players].sort((a, b) => a.j.hipC.x - b.j.hipC.x), n = sorted.length, W = Math.min(n < 3 ? 5.2 : 4.4, 15.2 / Math.max(1, n));
+    sorted.forEach((p, i) => { const L = this.lane(p); L.x += ((i - (n - 1) / 2) * W - L.x) * Math.min(1, dt * 4); L.k += (Math.min(n === 1 ? 1.45 : 1.36, n === 1 ? 9 : (W - 0.12) / 3.6) - L.k) * Math.min(1, dt * 4); L.G.position.set(L.x, L.fl, Z0); L.G.scale.setScalar(L.k); const a = this.app.avatars[p.slot]; if (a) a.size = SMALL; });
   }
 
   knock(L, q) {
@@ -123,12 +134,12 @@ export class WobbleBowl {
   // count up what the ball did
   score(L, p) {
     const { app } = this, { fx, audio } = app, X2 = this.finale ? 2 : 1;
-    const fresh = L.pins.filter(q => q.down && !q.counted), left = L.pins.filter(q => !q.down).length, pos = world(L, 0, LEN - 1.3, 1.9).clone();
+    const fresh = L.pins.filter(q => q.down && !q.counted), left = L.pins.filter(q => !q.down).length, pos = world(L, 0, LEN - 3.3, 2.2).clone();
     for (const q of fresh) q.counted = true;
     const sub = () => L.strikes ? `${L.strikes}★` : '';
     if (fresh.length) app.addScore(p.slot, fresh.length * 10 * X2, pos, { sub: sub(), cheer: 0.5 }); else { fx.popup(pos, 'Missed!', '#ff9ab0'); audio.bad(); }
     if (!left) {
-      const strike = L.n === 1; L.streak = strike ? L.streak + 1 : 0; if (strike) L.strikes++; else L.spares++;
+      const strike = L.n === 1; L.streak = strike ? L.streak + 1 : 0; L.glow = strike ? 2.4 : 1.2; if (strike) L.strikes++; else L.spares++;
       const up = { x: pos.x, y: pos.y + 0.75, z: pos.z };
       app.addScore(p.slot, (strike ? 60 + 30 * Math.min(3, L.streak - 1) : 30) * X2, up, { cls: 'big', color: '#ffd23f', sub: sub(), cheer: 1 });
       fx.word(up, strike ? (L.streak >= 3 ? 'TURKEY!' : L.streak === 2 ? 'DOUBLE!' : 'STRIKE!') : 'SPARE!', '#ffd23f', p.css); fx.confetti(pos, strike ? 60 : 28); fx.ring(pos, 0xffd23f, 2.6, 0.45);
@@ -192,24 +203,27 @@ export class WobbleBowl {
     if (b) {
       if (b.s < 0) { const u = clamp(1 + b.s / 1.1, 0, 1); world(L, b.x, 0, RB, V2); L.bp.lerpVectors(b.from, V2, u); L.bp.y += Math.sin(u * Math.PI) * 0.45; }
       else world(L, b.x, b.s, RB, L.bp);
-      ball.rotation.x -= b.vs * dt / RB * 0.6; ball.scale.setScalar(1);
+      ball.rotation.x -= b.vs * dt / RB * 0.6; ball.scale.setScalar(lerp(ball.scale.x, L.k, 1 - Math.exp(-dt * 12)));
       L.shadow.visible = b.s >= 0; L.shadow.position.set(b.x, 0.02, -b.s);
     } else {
       L.shadow.visible = false;
       // waiting on the ball return, or riding in the hand that picked it up
       const k = 1 - Math.exp(-dt * 22), hd = L.held >= 0 ? p.rig.hands[L.held] : null;
-      if (hd) V2.set(j.hipC.x + SMALL * (hd.x - j.hipC.x), fl + SMALL * (hd.y - fl) - 0.12, 0.45); else world(L, -HW + 0.55, 0.3, RB + 0.06 * Math.sin(t * 4), V2);
+      if (hd) V2.set(j.hipC.x + SMALL * (hd.x - j.hipC.x), fl + SMALL * (hd.y - fl) - 0.12, 0.45); else world(L, -HW + 0.5, 0.35, RB + 0.06 * Math.sin(t * 4), V2);
       L.bp.lerp(V2, k); ball.rotation.x = lerp(ball.rotation.x, 0, k);
-      ball.scale.setScalar(lerp(ball.scale.x, L.state === 'ready' && playing ? (hd ? 0.8 : 1) : 0.001, k));
+      ball.scale.setScalar(lerp(ball.scale.x, L.state === 'ready' && playing ? (hd ? 0.8 : L.k) : 0.001, k));
     }
     ball.position.copy(L.bp);
     L.guide.forEach((m, i) => { const on = L.held >= 0 && playing; m.material.opacity = lerp(m.material.opacity, on ? 0.45 + 0.4 * Math.max(0, Math.sin(t * 9 - i * 1.2)) : 0, 1 - Math.exp(-dt * 12)); m.position.x = L.aim; m.visible = m.material.opacity > 0.02; });
+    // the bulbs on the sign chase, faster after a good ball
+    L.glow = Math.max(0, L.glow - dt); L.bulbs.forEach((m, i) => m.material.color.setHex(Math.floor(t * (L.glow > 0 ? 10 : 2.5) + i) % 2 ? 0xfff1b8 : 0xc98a3a));
     for (const q of L.pins) {
       if (q.in > 0 && (q.in -= dt * 2.4) <= 0) { q.in = 0; q.sq = 1; }
       q.sq = Math.max(0, q.sq - dt * 5); if (q.down) q.tip = Math.min(1, q.tip + dt / 0.2);
       const drop = Math.min(1, q.in), e = 1 - (1 - q.tip) * (1 - q.tip), sq = 1 - 0.22 * Math.sin(q.sq * Math.PI);
-      q.g.position.set(q.x, drop * (2 - drop) * 2.2 + 0.2 * e, -q.s); q.g.visible = q.in < 1; q.g.scale.set(2 - sq, sq, 2 - sq);
-      if (q.down) q.g.quaternion.setFromAxisAngle(AX.set(q.dz, 0, -q.dx).normalize(), e * 1.5); else q.g.rotation.set(0, 0, Math.sin(t * 3 + q.x * 5) * 0.03);
+      const up = drop * (2 - drop) * 2.2, bx = q.dx * 1.2 * e, bz = -q.dz * 1.2 * e, rx = HW - 0.22, rs = LEN - 0.15; // a fallen pin lies inside the house, not through its wall
+      q.g.position.set(q.down ? clamp(q.x, Math.max(-rx, -rx - bx), Math.min(rx, rx - bx)) : q.x, up + 0.06 + 0.14 * e, -(q.down ? Math.min(q.s, rs, rs - bz) : q.s)); q.g.visible = up < 1.6; q.g.scale.set(2 - sq, sq, 2 - sq);
+      if (q.down) q.g.quaternion.setFromAxisAngle(AX.set(q.dz, 0, -q.dx).normalize(), e * 1.5); else q.g.rotation.set(-TILT * 0.8, 0, Math.sin(t * 3 + q.x * 5) * 0.03); // they stand up straight, not square to the slope
       if (q.out >= 0) { q.out -= dt; const k = clamp(q.out / 0.25, 0, 1); q.g.scale.setScalar(k); if (q.out <= 0) { q.g.removeFromParent(); q.dead = true; } }
     }
     if (L.pins.some(q => q.dead)) L.pins = L.pins.filter(q => !q.dead);
@@ -231,5 +245,5 @@ export class WobbleBowl {
     if (a.on) a.t += 1 / 30;
     hands[side] = { x: bot.x + sg * 0.8, y: hipY - 0.8 }; return { hands, handSpeed: 9, x: bot.x, followPointer: false };
   }
-  dispose() { this.app.hud.hint(''); for (const s in this.lanes) { this.lanes[s].g.removeFromParent(); this.lanes[s].ball.removeFromParent(); } }
+  dispose() { this.app.hud.hint(''); for (const s in this.lanes) { this.lanes[s].G.removeFromParent(); this.lanes[s].ball.removeFromParent(); } }
 }

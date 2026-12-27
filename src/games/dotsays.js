@@ -44,7 +44,7 @@ export class DotSays {
   constructor(app) {
     this.app = app; this.time = 75; this.done = false; this.phase = 'rest'; this.T = 2.0; this.W = 3.6; this.n = 0; this.clock = 0; this.finale = false;
     this.st = {}; this.act = null; this.trick = false; this.lastTrick = true; this.recent = []; this.tricks = 0; this.fooledN = 0; this.first = false;
-    this.coach = new Coach(app, 0x5fd04a); this.coach.h = 3.9; this.coach.rise = 3.2; this.coach.wide = 0.6; // high enough to be seen over a player standing in the middle
+    this.coach = new Coach(app, 0x5fd04a); this.coach.h = 3.9; this.coach.rise = 3.2; this.coach.wide = 0.6; this.coach.roam = true; // high enough to be seen over a player standing in the middle
     const rm = this.coach.riser.material; rm.color.set(0xffffff); rm.emissiveIntensity = 0.06; rm.map = drumTex(); rm.needsUpdate = true; // a striped toy drum to stand on
   }
   start() { this.app.hud.setTimer(this.time); this.app.hud.setStatus('Watch for DOT SAYS'); }
@@ -126,7 +126,7 @@ export class DotSays {
   }
 
   results() { const best = Math.max(0, ...Object.values(this.st).map(s => s.best)); return { note: best > 2 ? `Best run: ${best} right in a row` : `Dot tried ${this.tricks} tricks` }; }
-  lookTarget() { const h = this.coach.rig.j.head; return { x: h.x, y: h.y }; }
+  lookTarget() { return this.coach.headAt; }
   botIntent(i, p, bot, t, playing) {
     if (!playing || this.phase !== 'call' || !p) return { followPointer: false };
     const s = this.state(p.slot), el = this.W - this.T;
